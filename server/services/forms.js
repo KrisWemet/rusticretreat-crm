@@ -38,7 +38,8 @@ function saveFields(formId, fields) {
 
 function fieldsWithValues(assignment) {
   return db.prepare(`
-    SELECT ff.id, ff.label, ff.field_type, ff.options, ff.required, ff.order_index, ff.field_key, r.value
+    SELECT ff.id, ff.label, ff.field_type, ff.options, ff.required, ff.order_index, ff.field_key,
+           ff.section_title, ff.section_intro, ff.help_text, r.value
     FROM form_fields ff
     LEFT JOIN form_responses r ON r.field_id = ff.id AND r.assignment_id = ?
     WHERE ff.form_id = ?
@@ -52,7 +53,7 @@ function fullAssignment(id) {
     FROM form_assignments fa JOIN couples c ON c.id = fa.couple_id WHERE fa.id = ?
   `).get(id);
   if (!assignment) return null;
-  const form = db.prepare('SELECT id, title, description, system_key FROM forms WHERE id = ?').get(assignment.form_id);
+  const form = db.prepare('SELECT id, title, description, closing_text, system_key FROM forms WHERE id = ?').get(assignment.form_id);
   const { access_token, ...safe } = assignment;
   return { assignment: { ...safe, has_link: !!access_token }, form, fields: fieldsWithValues(assignment) };
 }
@@ -109,66 +110,95 @@ function assignmentForToken(token) {
 // other), created on first use and marked with a system_key. Questions are
 // matched to the website's field names by field_key; new ones are appended and
 // staff edits to a label are kept.
-// The booking questionnaire, question by question, keyed by the website's
-// field names: [key, label, type, options, required]. The same questions are
-// asked on the website's booking-request pages and on the private link staff
-// send from the CRM, and both file their answers here.
-const YES_NO = ['Yes', 'No'];
-const YES_NO_UNSURE = ['Yes', 'No', 'Not sure yet'];
+// The booking questionnaire, as on the venue's own 2027 Booking Questionnaire
+// (Word/PDF, 20 Aug 2026), question by question, keyed by the website's field
+// names: [key, label, type, options, required, extra]. extra may carry a
+// section heading and intro shown above the question, and a help line under
+// its label. Both the website's booking-request pages and the private link
+// staff send from the CRM file their answers here.
+//
+// The website's older booking page asked a few more questions; they are kept
+// at the end so its answers still have a home, and couples never see them on
+// the CRM link (websiteOnly).
 const BOOKING_QUESTIONS = [
-  ['bookingForm', 'Booking form year'],
-  ['client1Name', 'Client 1 full name', 'text', null, true],
-  ['client2Name', 'Client 2 full name', 'text', null, true],
-  ['email', 'Email', 'text', null, true],
-  ['package', 'Package', 'select', 'packages', true],
-  ['eventDate', 'Wedding / event date', 'date', null, true],
-  ['backupDate', 'Second-choice date', 'date'],
-  ['checkinDate', 'Check-in date', 'date'],
-  ['checkoutDate', 'Check-out date', 'date'],
-  ['eventType', 'Event type', 'select', ['Wedding', 'Elopement', 'Vow renewal', 'Other']],
-  ['eventTypeOther', 'Event type (if other)'],
-  ['guestCount', 'Ceremony & reception guests'],
-  ['totalGuestCount', 'Total guests'],
-  ['over80', 'More than 80 ceremony/reception guests?', 'select', YES_NO],
-  ['over80Count', 'Approximate total if over 80'],
-  ['overnightGuests', 'Overnight camping guests'],
-  ['tents', 'Tents'],
-  ['rvs', 'RVs'],
-  ['client1Phone', 'Client 1 phone'],
-  ['client2Phone', 'Client 2 phone'],
-  ['contactPref', 'Preferred contact method', 'select', ['Phone call', 'Text message', 'Email']],
-  ['contactPhone', 'Best phone for texts'],
-  ['contactEmail', 'Best email'],
-  ['address', 'Mailing address'],
+  ['client1Name', 'Client 1: Full legal name', 'text', null, true, { section: '1. Your Details' }],
+  ['client2Name', 'Client 2: Full legal name', 'text', null, true],
+  ['client1Phone', 'Client 1: Phone number'],
+  ['client2Phone', 'Client 2: Phone number'],
+  ['email', 'Client 1: Email address', 'text', null, true],
+  ['client2Email', 'Client 2: Email address'],
+  ['address', 'Mailing address (street)'],
   ['city', 'City'],
   ['province', 'Province'],
   ['postal', 'Postal code'],
-  ['contact1Name', 'Day-of contact 1'],
-  ['contact1Role', 'Contact 1 role'],
-  ['contact1Phone', 'Contact 1 phone'],
-  ['contact2Name', 'Day-of contact 2'],
-  ['contact2Role', 'Contact 2 role'],
-  ['contact2Phone', 'Contact 2 phone'],
-  ['activities', 'Special guest activities?', 'select', YES_NO],
-  ['activitiesDetail', 'Activities (if yes)', 'textarea'],
-  ['drones', 'Drones?', 'select', YES_NO_UNSURE],
-  ['structures', 'Temporary structures?', 'select', YES_NO_UNSURE],
-  ['structuresDetail', 'Structures (if yes)', 'textarea'],
-  ['pets', 'Pets attending?', 'select', YES_NO_UNSURE],
-  ['dj', 'DJ or band?', 'select', YES_NO_UNSURE],
-  ['caterer', 'Caterer?', 'select', YES_NO_UNSURE],
-  ['generator', 'Generator needed?', 'select', YES_NO_UNSURE],
-  ['powerOther', 'Other items needing power', 'textarea'],
-  ['fireworks', 'Fireworks?', 'select', YES_NO_UNSURE],
-  ['fireworksBudget', 'Fireworks budget'],
-  ['heardAbout', 'Heard about us'],
-  ['vision', 'Their vision', 'textarea'],
-  ['photoPermission', 'Photo & story permission', 'select', YES_NO],
-  ['anythingElse', 'Anything else', 'textarea'],
+  ['contactPref', 'Preferred contact method', 'select', ['Text message', 'Email']],
+
+  ['eventDate', 'Wedding / event date', 'date', null, true, { section: '2. Your Event' }],
+  ['checkinDate', 'Check-in date', 'date', null, false, { help: 'Standard check-in time is 8:00 AM; standard check-out time is 8:00 PM.' }],
+  ['checkoutDate', 'Check-out date', 'date'],
+  ['eventType', 'Event type', 'select', ['Wedding Weekend', 'Elopement', 'Other (describe below)']],
+  ['eventTypeOther', 'If other, please describe'],
+
+  ['package', 'Which package are you interested in?', 'select', 'packages', true, { section: '3. Package & Access',
+    intro: "Tip: If you're planning an Event Day with your guests, we highly recommend the 5-Day Weekend package. The extra days allow plenty of time for setup and clean-up so you're not rushing celebration days with your guests." }],
+
+  ['guestCount', 'Estimated ceremony & reception guest count', 'text', null, false, { section: '4. Guest Counts',
+    intro: 'The Basic Venue Package includes up to 80 ceremony & reception guests and 60 overnight camping guests (up to 12 tents and 8 RVs). Our hard cap is 100 guests, 15 RVs, and unlimited tents.' }],
+
+  ['contact1Name', 'On-site contact 1: Full name', 'text', null, false, { section: '5. On-Site Contacts',
+    intro: 'Please designate two trusted people who will act as your on-site contacts on the day of your wedding. These are the people our team will reach out to with any questions, so you can stay fully present in your moment. Choose people who are calm under pressure, know your vision, and are empowered to make decisions on your behalf.' }],
+  ['contact1Role', 'On-site contact 1: Relationship / role (e.g. MOH, Best Man)'],
+  ['contact1Phone', 'On-site contact 1: Phone number'],
+  ['contact2Name', 'On-site contact 2: Full name'],
+  ['contact2Role', 'On-site contact 2: Relationship / role'],
+  ['contact2Phone', 'On-site contact 2: Phone number'],
+
+  ['activities', 'Are you planning any special guest activities on the property? (e.g. paintball, inflatables, axe throwing, all require advance Venue approval)',
+    'select', ['Yes (describe below)', 'No', 'Not sure yet'], false, { section: '6. Activities & Special Requests' }],
+  ['activitiesDetail', 'Tell us about your ideas or what you would love to see — no need to have it all figured out yet!', 'textarea'],
+  ['pets', 'Do you have pets attending? (cabin stays only, $50 pet cleaning fee applies)', 'select', ['Yes', 'No']],
+
+  ['fireworks', 'Are you interested in a private fireworks display?', 'select',
+    ['Yes, I’m interested', 'No, not interested', 'Maybe, let’s discuss later!'], false, { section: '7. Fireworks Interest',
+    intro: 'Fireworks displays are arranged exclusively through Rustic Retreat and are confirmed in the week prior to your event, subject to any active Fire Ban, Advisory, or Restriction. Guest-supplied fireworks, sky lanterns, or pyrotechnics of any kind are strictly prohibited. A separate Fireworks Order Form will be provided if you wish to proceed. This section is for interest only, no commitment or payment required here.' }],
+
+  ['planningSupport', 'Are you interested in Full Wedding Planning Services?', 'select',
+    ['Full Wedding Planning', 'Day-Of Coordination', 'Not sure yet', 'Not interested at this time'], false, { section: '8. Planning Support' }],
+
+  ['heardAbout', 'How did you hear about Rustic Retreat?', 'text', null, false, { section: '9. A Bit About You',
+    intro: 'This section is entirely optional, just for us to get to know you a little before we connect!' }],
+  ['vision', 'Tell us a little about your vision for your day', 'textarea', null, false, { help: 'Completely optional, share as much or as little as you like.' }],
+
+  ['anythingElse', 'Any questions for us, or anything else you’d like us to know before we prepare your contract?', 'textarea', null, false, { section: '10. Anything Else?' }],
+
+  // Only on the website's older booking page. Kept for its answers; couples
+  // are not asked these on the CRM link.
+  ['bookingForm', 'Booking form year', 'text', null, false, { websiteOnly: true, section: 'From the website booking page only',
+    intro: 'Older questions only the website booking page asks. Couples do not see these on the link sent from the CRM.' }],
+  ['backupDate', 'Second-choice date', 'date', null, false, { websiteOnly: true }],
+  ['totalGuestCount', 'Total guests', 'text', null, false, { websiteOnly: true }],
+  ['over80', 'More than 80 ceremony/reception guests?', 'text', null, false, { websiteOnly: true }],
+  ['over80Count', 'Approximate total if over 80', 'text', null, false, { websiteOnly: true }],
+  ['overnightGuests', 'Overnight camping guests', 'text', null, false, { websiteOnly: true }],
+  ['tents', 'Tents', 'text', null, false, { websiteOnly: true }],
+  ['rvs', 'RVs', 'text', null, false, { websiteOnly: true }],
+  ['contactPhone', 'Best phone for texts', 'text', null, false, { websiteOnly: true }],
+  ['contactEmail', 'Best email', 'text', null, false, { websiteOnly: true }],
+  ['drones', 'Drones?', 'text', null, false, { websiteOnly: true }],
+  ['structures', 'Temporary structures?', 'text', null, false, { websiteOnly: true }],
+  ['structuresDetail', 'Structures', 'textarea', null, false, { websiteOnly: true }],
+  ['dj', 'DJ or band?', 'text', null, false, { websiteOnly: true }],
+  ['caterer', 'Caterer?', 'text', null, false, { websiteOnly: true }],
+  ['generator', 'Generator needed?', 'text', null, false, { websiteOnly: true }],
+  ['powerOther', 'Other items needing power', 'textarea', null, false, { websiteOnly: true }],
+  ['fireworksBudget', 'Fireworks budget', 'text', null, false, { websiteOnly: true }],
+  ['photoPermission', 'Photo & story permission', 'text', null, false, { websiteOnly: true }],
 ];
 // Questions a couple never sees on their private link.
-const HIDDEN_FROM_COUPLE = new Set(['bookingForm']);
-const OLD_BOOKING_TITLE = 'Website booking request';
+const HIDDEN_FROM_COUPLE = new Set(BOOKING_QUESTIONS.filter(q => q[5]?.websiteOnly).map(q => q[0]));
+// Bump when BOOKING_QUESTIONS' wording or order changes: the live form is
+// then rewritten to match (answers are kept; they hang off the question ids).
+const BOOKING_VERSION = 2;
 
 const SYSTEM_FORMS = {
   'website-enquiry': {
@@ -182,10 +212,13 @@ const SYSTEM_FORMS = {
       ['message', 'Message', 'textarea'],
     ],
   },
-  // Couples see this title and description on their private link.
+  // Couples see this title and description on their private link: the
+  // venue's own wording from the questionnaire.
   'booking-request': {
     title: 'Booking questionnaire',
-    description: 'Tell us about your weekend so we can check your dates and prepare your proposal. Questions marked * are required; answer the rest as best you can.',
+    description: 'Thank you so much for touring Rustic Retreat with us — we loved meeting you and hope you left with a clear picture of your day here! Please complete this questionnaire so we can prepare your contract and confirm your booking details. Your date is not confirmed until your contract is signed and the initial deposit has been received.',
+    closing: 'Once we receive your completed questionnaire, we will prepare your contract and reach out to confirm next steps.',
+    version: BOOKING_VERSION,
     fields: BOOKING_QUESTIONS,
   },
 };
@@ -201,57 +234,64 @@ function isoDay(text) {
   return d.getUTCMonth() === m[1] - 1 && d.getUTCDate() === m[2] ? d.toISOString().slice(0, 10) : null;
 }
 
-// "packages" stands for the venue's active packages, read when the question
-// is first given its choices.
+// "packages" stands for the venue's active packages.
 function optionsFor(options) {
   if (options === 'packages') return db.prepare('SELECT name FROM packages WHERE is_active = 1 ORDER BY id').all().map(r => r.name);
   return options || null;
 }
 
+const defaultType = (fieldKey) => (/vision|anything|message|detail/i.test(fieldKey) ? 'textarea' : 'text');
+
 function ensureSystemForm(key, extraFields = []) {
   const def = SYSTEM_FORMS[key];
   let form = db.prepare('SELECT * FROM forms WHERE system_key = ?').get(key);
   if (!form) {
-    const id = db.prepare('INSERT INTO forms (title, description, system_key) VALUES (?, ?, ?)').run(def.title, def.description, key).lastInsertRowid;
+    const id = db.prepare('INSERT INTO forms (title, description, system_key, closing_text, system_version) VALUES (?, ?, ?, ?, ?)')
+      .run(def.title, def.description, key, def.closing || null, def.version || 0).lastInsertRowid;
     form = db.prepare('SELECT * FROM forms WHERE id = ?').get(id);
-  } else if (key === 'booking-request' && form.title === OLD_BOOKING_TITLE) {
-    // The form couples are now sent: give it the title and description they see.
-    db.prepare('UPDATE forms SET title = ?, description = ? WHERE id = ?').run(def.title, def.description, form.id);
+  }
+  const rows = db.prepare('SELECT id, field_key FROM form_fields WHERE form_id = ?').all(form.id);
+  const have = new Map(rows.map(r => [r.field_key, r.id]));
+
+  // A newer definition rewrites the form to match it: title, intro, each
+  // question's wording, type, choices and place. Answers stay with their
+  // question.
+  const stale = def.version && (form.system_version || 0) < def.version;
+  if (stale) {
+    db.prepare('UPDATE forms SET title = ?, description = ?, closing_text = ?, system_version = ? WHERE id = ?')
+      .run(def.title, def.description, def.closing || null, def.version, form.id);
     form = db.prepare('SELECT * FROM forms WHERE id = ?').get(form.id);
   }
-  const rows = db.prepare('SELECT id, field_key, field_type, options FROM form_fields WHERE form_id = ?').all(form.id);
-  const have = new Map(rows.map(r => [r.field_key, r.id]));
-  const byKey = new Map(rows.map(r => [r.field_key, r]));
+
   let order = db.prepare('SELECT COALESCE(MAX(order_index), -1) AS m FROM form_fields WHERE form_id = ?').get(form.id).m;
-  for (const [fieldKey, label, type, options, required] of [...def.fields, ...extraFields]) {
-    const row = byKey.get(fieldKey);
-    if (row) {
-      // A question first filed as plain text (by an older version) gets its
-      // proper type and choices; one staff already changed is left alone.
-      if (type && type !== 'text' && row.field_type === 'text' && !row.options) {
-        const opts = optionsFor(options);
-        db.prepare('UPDATE form_fields SET field_type = ?, options = ?, required = ? WHERE id = ?')
-          .run(type, opts ? JSON.stringify(opts) : null, required ? 1 : 0, row.id);
-        // Dates the website sent day first (14/08/2027) become 2027-08-14, so a
-        // date box can show them.
-        if (type === 'date') {
-          for (const r of db.prepare('SELECT id, value FROM form_responses WHERE field_id = ?').all(row.id)) {
-            const iso = isoDay(r.value);
-            if (iso && iso !== r.value) db.prepare('UPDATE form_responses SET value = ? WHERE id = ?').run(iso, r.id);
-          }
-        }
-      } else if (required && type === 'text' && row.field_type === 'text') {
-        db.prepare('UPDATE form_fields SET required = 1 WHERE id = ? AND required = 0').run(row.id);
-      }
-      continue;
-    }
-    if (have.has(fieldKey)) continue;
+  const seen = new Set();
+  def.fields.concat(extraFields).forEach(([fieldKey, label, type, options, required, extra = {}], idx) => {
+    if (seen.has(fieldKey)) return;
+    seen.add(fieldKey);
+    const t = type || defaultType(fieldKey);
     const opts = optionsFor(options);
-    const id = db.prepare('INSERT INTO form_fields (form_id, label, field_type, options, required, field_key, order_index) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(form.id, label, type || (/vision|anything|message|detail/i.test(fieldKey) ? 'textarea' : 'text'),
-        opts ? JSON.stringify(opts) : null, required ? 1 : 0, fieldKey, ++order).lastInsertRowid;
+    const cols = [label, t, opts ? JSON.stringify(opts) : null, required ? 1 : 0,
+      extra.section || null, extra.intro || null, extra.help || null];
+    if (have.has(fieldKey)) {
+      if (!stale) return;
+      const id = have.get(fieldKey);
+      db.prepare(`UPDATE form_fields SET label = ?, field_type = ?, options = ?, required = ?, section_title = ?, section_intro = ?,
+        help_text = ?, order_index = ? WHERE id = ?`).run(...cols, idx, id);
+      // Dates the website sent day first (14/08/2027) become 2027-08-14, so a
+      // date box can show them.
+      if (t === 'date') {
+        for (const r of db.prepare('SELECT id, value FROM form_responses WHERE field_id = ?').all(id)) {
+          const iso = isoDay(r.value);
+          if (iso && iso !== r.value) db.prepare('UPDATE form_responses SET value = ? WHERE id = ?').run(iso, r.id);
+        }
+      }
+      return;
+    }
+    const id = db.prepare(`INSERT INTO form_fields (form_id, label, field_type, options, required, section_title, section_intro, help_text,
+      field_key, order_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(form.id, ...cols, fieldKey, def.version ? idx : ++order).lastInsertRowid;
     have.set(fieldKey, id);
-  }
+  });
   return { form, fieldIds: have };
 }
 
@@ -275,7 +315,7 @@ function bookingQuestionnaireFor(coupleId) {
   const pkgOptions = optionsFor('packages');
   const known = {
     client1Name: couple.partner1_name, client2Name: couple.partner2_name, email: couple.email,
-    client1Phone: couple.phone, client2Phone: couple.partner2_phone,
+    client1Phone: couple.phone, client2Phone: couple.partner2_phone, client2Email: couple.partner2_email,
     package: pkgOptions.includes(couple.venue_package) ? couple.venue_package : null,
     eventDate: couple.wedding_date, checkinDate: couple.checkin_date, checkoutDate: couple.checkout_date,
     guestCount: couple.guest_count, heardAbout: couple.referral_source,

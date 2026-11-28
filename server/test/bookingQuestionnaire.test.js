@@ -45,14 +45,26 @@ test('staff send the questionnaire; it starts with what the CRM knows', async ()
   assert.equal(page.status, 200);
   assert.equal(page.body.form.title, 'Booking questionnaire');
   const field = (label) => page.body.fields.find(f => f.label === label);
-  assert.equal(field('Client 1 full name').value, 'Nora');
-  assert.equal(field('Email').value, 'nora@test.invalid');
+  assert.equal(field('Client 1: Full legal name').value, 'Nora');
+  assert.equal(field('Client 1: Email address').value, 'nora@test.invalid');
   assert.equal(field('Wedding / event date').value, '2031-07-12');
   assert.equal(field('Wedding / event date').field_type, 'date');
-  assert.equal(field('Ceremony & reception guests').value, '60');
-  assert.equal(field('Package').field_type, 'select');
-  assert.ok(JSON.parse(field('Package').options).includes(pkg3()), 'the venue packages are the choices');
-  assert.equal(field('Booking form year'), undefined, 'the form year is not shown to couples');
+  assert.equal(field('Estimated ceremony & reception guest count').value, '60');
+  assert.equal(field('Which package are you interested in?').field_type, 'select');
+  assert.ok(JSON.parse(field('Which package are you interested in?').options).includes(pkg3()), 'the venue packages are the choices');
+  assert.equal(field('Booking form year'), undefined, 'website-only questions are not shown to couples');
+  assert.equal(field('DJ or band?'), undefined);
+  // The venue's own questionnaire: its intro, sections and help lines.
+  assert.match(page.body.form.description, /^Thank you so much for touring Rustic Retreat/);
+  assert.match(page.body.form.closing, /we will prepare your contract/);
+  assert.equal(field('Client 1: Full legal name').section_title, '1. Your Details');
+  assert.match(field('Estimated ceremony & reception guest count').section_intro, /hard cap is 100 guests/);
+  assert.match(field('Check-in date').help_text, /8:00 AM/);
+  assert.deepEqual(JSON.parse(field('Are you interested in Full Wedding Planning Services?').options),
+    ['Full Wedding Planning', 'Day-Of Coordination', 'Not sure yet', 'Not interested at this time']);
+  assert.deepEqual(page.body.fields.filter(f => f.section_title).map(f => f.section_title), ['1. Your Details', '2. Your Event',
+    '3. Package & Access', '4. Guest Counts', '5. On-Site Contacts', '6. Activities & Special Requests', '7. Fireworks Interest',
+    '8. Planning Support', '9. A Bit About You', '10. Anything Else?']);
 
   // Sending again re-sends the same questionnaire with a new link.
   const again = await call('POST', '/api/forms/booking-questionnaire/send', { couple_id: id, send: false });
@@ -71,12 +83,12 @@ test("the couple's answers fill their record and ask staff for a proposal", asyn
 
   const missing = await call('POST', `/api/forms/public/${token}`, { answers }, null);
   assert.equal(missing.status, 400, 'the package is required');
-  assert.match(missing.body.error, /Package/);
+  assert.match(missing.body.error, /Which package/);
 
   Object.assign(answers, {
-    [byLabel['Package']]: pkg3(), [byLabel['Wedding / event date']]: '2031-08-16',
+    [byLabel['Which package are you interested in?']]: pkg3(), [byLabel['Wedding / event date']]: '2031-08-16',
     [byLabel['Check-in date']]: '2031-08-15', [byLabel['Check-out date']]: '2031-08-17',
-    [byLabel['Ceremony & reception guests']]: '72', [byLabel['DJ or band?']]: 'Yes', [byLabel['Their vision']]: 'Lanterns in the trees',
+    [byLabel['Estimated ceremony & reception guest count']]: '72', [byLabel['Client 2: Email address']]: 'Theo@Test.invalid', [byLabel['Tell us a little about your vision for your day']]: 'Lanterns in the trees',
   });
   const ok = await call('POST', `/api/forms/public/${token}`, { answers }, null);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
@@ -87,13 +99,14 @@ test("the couple's answers fill their record and ask staff for a proposal", asyn
   assert.equal(c.guest_count, 72);
   assert.equal(c.checkin_date, '2031-08-15');
   assert.equal(c.checkout_date, '2031-08-17');
+  assert.equal(c.partner2_email, 'theo@test.invalid', 'partner 2’s email is saved');
   assert.match(c.notes, /Booking questionnaire \(sent from the CRM\)[\s\S]*Their vision: Lanterns in the trees/);
   const tasks = db.prepare("SELECT * FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal'").all(id);
   assert.equal(tasks.length, 1);
   assert.match(tasks[0].description, /check-in 2031-08-15, 72 guests/);
 
   // Changing an answer later does not add a second task, and the year stays.
-  answers[byLabel['Ceremony & reception guests']] = '80';
+  answers[byLabel['Estimated ceremony & reception guest count']] = '80';
   assert.equal((await call('POST', `/api/forms/public/${token}`, { answers }, null)).status, 200);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal'").get(id).n, 1);
   assert.equal(db.prepare('SELECT guest_count FROM couples WHERE id = ?').get(id).guest_count, 80);
@@ -107,7 +120,7 @@ test('once booked, answers only fill gaps', async () => {
   const page = (await call('GET', `/api/forms/public/${token}`, null, null)).body;
   const byLabel = Object.fromEntries(page.fields.map(f => [f.label, f.id]));
   const answers = Object.fromEntries(page.fields.filter(f => f.value).map(f => [f.id, f.value]));
-  Object.assign(answers, { [byLabel['Package']]: pkg3(), [byLabel['Wedding / event date']]: '2031-10-11', [byLabel['Ceremony & reception guests']]: '50' });
+  Object.assign(answers, { [byLabel['Which package are you interested in?']]: pkg3(), [byLabel['Wedding / event date']]: '2031-10-11', [byLabel['Estimated ceremony & reception guest count']]: '50' });
   assert.equal((await call('POST', `/api/forms/public/${token}`, { answers }, null)).status, 200);
   const c = db.prepare('SELECT * FROM couples WHERE id = ?').get(id);
   assert.equal(c.wedding_date, '2031-09-13', 'a booked date is not moved');
@@ -126,4 +139,19 @@ test('the website questionnaire and the CRM one share one form', async () => {
     JOIN form_assignments fa ON fa.id = r.assignment_id JOIN couples c ON c.id = fa.couple_id
     WHERE c.email = 'web@test.invalid' AND ff.field_key = 'eventDate'`).get();
   assert.equal(filed.value, '2031-09-13', 'website dates are filed so the date box shows them');
+});
+
+test('an older questionnaire on file is rewritten to the venue’s wording, answers kept', () => {
+  const forms = require('../services/forms');
+  const fid = db.prepare("SELECT id FROM forms WHERE system_key = 'booking-request'").get().id;
+  const pkgField = db.prepare("SELECT id FROM form_fields WHERE form_id = ? AND field_key = 'package'").get(fid).id;
+  const answers = db.prepare('SELECT COUNT(*) n FROM form_responses WHERE field_id = ?').get(pkgField).n;
+  db.prepare("UPDATE forms SET system_version = 1, title = 'Website booking request' WHERE id = ?").run(fid);
+  db.prepare("UPDATE form_fields SET label = 'Package', order_index = 99, section_title = NULL WHERE id = ?").run(pkgField);
+  forms.ensureSystemForm('booking-request');
+  const f = db.prepare('SELECT * FROM form_fields WHERE id = ?').get(pkgField);
+  assert.equal(f.label, 'Which package are you interested in?');
+  assert.equal(f.section_title, '3. Package & Access');
+  assert.equal(db.prepare('SELECT title FROM forms WHERE id = ?').get(fid).title, 'Booking questionnaire');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM form_responses WHERE field_id = ?').get(pkgField).n, answers, 'answers are kept');
 });

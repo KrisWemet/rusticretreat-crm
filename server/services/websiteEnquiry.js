@@ -146,7 +146,17 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
 // saw the questions. Fields not listed here are ignored. (Names, email and the
 // form year are recorded separately.)
 const NOT_IN_NOTES = new Set(['bookingForm', 'client1Name', 'client2Name', 'email']);
-const BOOKING_FIELDS = BOOKING_QUESTIONS.filter(([key]) => !NOT_IN_NOTES.has(key)).map(([key, label]) => [key, label]);
+// Short labels for the notes and the venue's email, where the questionnaire
+// asks a long question.
+const SHORT = {
+  package: 'Package', guestCount: 'Ceremony & reception guests', eventTypeOther: 'Event type (other)',
+  contact1Name: 'On-site contact 1', contact1Role: 'Contact 1 role', contact1Phone: 'Contact 1 phone',
+  contact2Name: 'On-site contact 2', contact2Role: 'Contact 2 role', contact2Phone: 'Contact 2 phone',
+  activities: 'Special guest activities?', activitiesDetail: 'Activities', pets: 'Pets attending?',
+  fireworks: 'Fireworks?', planningSupport: 'Planning support', heardAbout: 'Heard about us',
+  vision: 'Their vision', anythingElse: 'Anything else',
+};
+const BOOKING_FIELDS = BOOKING_QUESTIONS.filter(([key]) => !NOT_IN_NOTES.has(key)).map(([key, label]) => [key, SHORT[key] || label]);
 
 // The booking form asks for DD/MM/YYYY; its check-in picker gives YYYY-MM-DD.
 function parseDayFirst(text) {
@@ -259,6 +269,7 @@ function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
     wedding_date: parseDayFirst(answers.eventDate) || checkin, venue_package: matchPackage(answers.package),
     guest_count: guestCount || null, checkin_date: checkin, checkout_date: checkout,
     phone: clip(answers.client1Phone, 40) || null, partner2_phone: clip(answers.client2Phone, 40) || null,
+    partner2_email: EMAIL_RE.test(clip(answers.client2Email, 200)) ? clip(answers.client2Email, 200).toLowerCase() : null,
     referral_source: clip(answers.heardAbout, 200) || null,
   };
   const replace = early ? ['wedding_date', 'venue_package', 'guest_count', 'checkin_date', 'checkout_date'] : [];

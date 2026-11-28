@@ -41,6 +41,7 @@ export default function PublicForm() {
           <div className="py-8 text-center">
             <h1 className="text-2xl font-semibold text-slate-800 mb-2">Thank you!</h1>
             <p className="text-slate-600">Your answers to "{data.form.title}" have been sent to Rustic Retreat. You can open this link again to change them.</p>
+            {data.form.closing && <p className="text-slate-600 mt-3">{data.form.closing}</p>}
           </div>
         )}
         {data && state !== 'done' && (

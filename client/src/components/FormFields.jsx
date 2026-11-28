@@ -16,10 +16,20 @@ export default function FormFields({ fields, values, onChange, inputClass = 'inp
         const val = values[field.id] ?? ''
         const change = set(field.id)
         const label = (
-          <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
-            {field.label}{field.required ? <span className="text-red-500"> *</span> : null}
-          </label>
+          <>
+            <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1">
+              {field.label}{field.required ? <span className="text-red-500"> *</span> : null}
+            </label>
+            {field.help_text && <p id={`${id}-help`} className="text-xs text-slate-500 -mt-0.5 mb-1.5">{field.help_text}</p>}
+          </>
         )
+        // A section heading (and its intro) shown above the question that starts it.
+        const section = field.section_title ? (
+          <div className="pt-4 first:pt-0 border-t border-slate-200 first:border-t-0">
+            <h2 className="text-base font-semibold text-slate-800">{field.section_title}</h2>
+            {field.section_intro && <p className="text-sm text-slate-600 mt-1 bg-stone-50 border border-stone-200 rounded-lg p-3">{field.section_intro}</p>}
+          </div>
+        ) : null
         let input
         switch (field.field_type) {
           case 'textarea': input = <textarea id={id} rows={3} className={`${inputClass} resize-y`} value={val} onChange={e => change(e.target.value)} />; break
@@ -42,7 +52,7 @@ export default function FormFields({ fields, values, onChange, inputClass = 'inp
           ); break
           default: input = <input id={id} type="text" className={inputClass} value={val} onChange={e => change(e.target.value)} />
         }
-        return <div key={field.id}>{label}{input}</div>
+        return <div key={field.id} className="space-y-3">{section}<div>{label}{input}</div></div>
       })}
     </div>
   )

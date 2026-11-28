@@ -20,7 +20,7 @@ router.get('/public/:token', publicLimiter, (req, res) => {
   if (!a) return res.status(404).json({ error: 'This link has expired or is no longer valid. Please ask Rustic Retreat for a new one.' });
   const full = forms.fullAssignment(a.id);
   res.json({
-    form: { title: full.form.title, description: full.form.description },
+    form: { title: full.form.title, description: full.form.description, closing: full.form.closing_text || null },
     couple: `${full.assignment.partner1_name} & ${full.assignment.partner2_name}`,
     status: full.assignment.status,
     fields: full.fields.filter(f => !forms.HIDDEN_FROM_COUPLE.has(f.field_key)).map(({ field_key, ...f }) => f),

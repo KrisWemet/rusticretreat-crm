@@ -26,7 +26,16 @@ venue, and the site falls back to Formspree if the CRM is unreachable.
 **The booking questionnaire is also sent from the CRM** ("Send booking
 questionnaire" on a couple's page, Forms card). It is the same system form as
 the website's booking-request page (`forms.system_key = 'booking-request'`,
-questions in `BOOKING_QUESTIONS` in `services/forms.js`). When a couple submits
+questions in `BOOKING_QUESTIONS` in `services/forms.js`). Its wording, ten sections
+and notes are the venue's own 2027 Booking Questionnaire (Word/PDF, 20 Aug
+2026); the website page's extra questions are kept at the end, hidden from
+couples on the CRM link. Change the wording there and bump `BOOKING_VERSION`:
+the live form is then rewritten on boot, answers kept. Questions can carry a
+section heading, intro and help line (`form_fields.section_title`,
+`section_intro`, `help_text`); the staff form editor does not edit those.
+The 2027 contract and Schedule A in `contract-templates/` were compared word
+for word with the owner's .docx templates (19 Aug 2026) on 28 Nov 2026 and
+match. When a couple submits
 it on their private link, `applyBookingQuestionnaire` (services/websiteEnquiry.js)
 fills their record: before they are booked their answers replace the date,
 package, guests and requested stay (`couples.checkin_date`/`checkout_date`);
