@@ -47,6 +47,13 @@ function parseWeddingDate(text) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// A guest count typed as free text: "80", "about 80", "70-80" (the larger, so
+// planning errs on the safe side). Nothing usable → null.
+function parseGuestCount(text) {
+  const nums = (clip(text, 100).match(/\d+/g) || []).map(Number).filter(n => n > 0 && n <= 1000);
+  return nums.length ? Math.max(...nums) : null;
+}
+
 /**
  * Record one website enquiry. Returns { ok: true, coupleId, created } or
  * { ok: false, status, error }. A filled-in honeypot returns ok with no
@@ -92,14 +99,14 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
       // A repeat enquiry adds to the record instead of being turned away.
       coupleId = existing.id; created = false;
       db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?),
-                  wedding_date = COALESCE(wedding_date, ?) WHERE id = ?`)
-        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, parseWeddingDate(weddingText), coupleId);
+                  wedding_date = COALESCE(wedding_date, ?), guest_count = COALESCE(guest_count, ?) WHERE id = ?`)
+        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, parseWeddingDate(weddingText), parseGuestCount(guests), coupleId);
     } else {
       created = true;
       coupleId = db.prepare(`
-        INSERT INTO couples (partner1_name, partner2_name, email, phone, wedding_date, status, pipeline_stage, notes, budget_total)
-        VALUES (?, ?, ?, ?, ?, 'inquiry', 'tour', ?, 0)
-      `).run(partner1, partner2, email, phone, parseWeddingDate(weddingText), note).lastInsertRowid;
+        INSERT INTO couples (partner1_name, partner2_name, email, phone, wedding_date, status, pipeline_stage, notes, budget_total, guest_count)
+        VALUES (?, ?, ?, ?, ?, 'inquiry', 'tour', ?, 0, ?)
+      `).run(partner1, partner2, email, phone, parseWeddingDate(weddingText), note, parseGuestCount(guests)).lastInsertRowid;
     }
 
     // Every website enquiry asks for a site tour, so it starts in the Tour column.
@@ -218,6 +225,13 @@ function recordBookingRequest(body = {}, now = new Date()) {
   const phone2 = clip(body.client2Phone, 40) || null;
   const weddingDate = parseDayFirst(body.eventDate) || parseDayFirst(body.checkinDate);
   const pkg = matchPackage(body.package);
+  // Ceremony & reception guests (or the "over 80" estimate, if larger), else the total.
+  const guestCount = Math.max(parseGuestCount(body.guestCount) || 0, parseGuestCount(body.over80Count) || 0)
+    || parseGuestCount(body.totalGuestCount);
+  // The stay they asked for; a check-out before check-in is dropped.
+  const checkin = parseDayFirst(body.checkinDate);
+  let checkout = parseDayFirst(body.checkoutDate);
+  if (checkin && checkout && checkout < checkin) checkout = null;
   const heard = clip(body.heardAbout, 200) || null;
   const today = now.toISOString().slice(0, 10);
 
@@ -235,16 +249,18 @@ function recordBookingRequest(body = {}, now = new Date()) {
       // A lead who now asks to book is an inquiry; later stages are left alone.
       db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), partner2_phone = COALESCE(partner2_phone, ?),
                   wedding_date = COALESCE(wedding_date, ?), venue_package = COALESCE(venue_package, ?),
-                  referral_source = COALESCE(referral_source, ?),
+                  referral_source = COALESCE(referral_source, ?), guest_count = COALESCE(guest_count, ?),
+                  checkin_date = COALESCE(checkin_date, ?), checkout_date = COALESCE(checkout_date, ?),
                   status = CASE WHEN status = 'lead' THEN 'inquiry' ELSE status END WHERE id = ?`)
-        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, phone2, weddingDate, pkg, heard, coupleId);
+        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, phone2, weddingDate, pkg, heard,
+          guestCount, checkin, checkout, coupleId);
     } else {
       created = true;
       coupleId = db.prepare(`
         INSERT INTO couples (partner1_name, partner2_name, email, phone, partner2_phone, wedding_date, venue_package,
-                             status, notes, budget_total, referral_source)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'inquiry', ?, 0, ?)
-      `).run(partner1, partner2, email, phone, phone2, weddingDate, pkg, note, heard).lastInsertRowid;
+                             status, notes, budget_total, referral_source, guest_count, checkin_date, checkout_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'inquiry', ?, 0, ?, ?, ?, ?)
+      `).run(partner1, partner2, email, phone, phone2, weddingDate, pkg, note, heard, guestCount, checkin, checkout).lastInsertRowid;
     }
 
     const summary = [clip(body.package, 100), clip(body.checkinDate, 20) && `check-in ${clip(body.checkinDate, 20)}`,
@@ -264,4 +280,4 @@ function recordBookingRequest(body = {}, now = new Date()) {
   return { ok: true, ...record(), notice: { coupleNames: `${partner1} & ${partner2}`, email, answers: mailAnswers } };
 }
 
-module.exports = { recordWebsiteEnquiry, recordBookingRequest, parseWeddingDate, parseDayFirst };
+module.exports = { recordWebsiteEnquiry, recordBookingRequest, parseWeddingDate, parseDayFirst, parseGuestCount };

@@ -50,6 +50,7 @@ test('a website enquiry becomes an inquiry client with a follow-up task and a to
   assert.equal(c.partner2_name, 'Sam Quinn');
   assert.equal(c.wedding_date, '2027-08-14');
   assert.match(c.notes, /Guests: 70-80/);
+  assert.equal(c.guest_count, 80, 'the guest count is saved, not only noted');
   assert.match(c.notes, /Forest ceremony please/);
   const task = db.prepare('SELECT * FROM tasks WHERE couple_id = ?').get(c.id);
   assert.equal(task.title, 'Follow up on website enquiry and book their tour');
@@ -137,6 +138,31 @@ test('a booking request becomes an inquiry with its answers, package and a propo
   assert.equal(task.title, 'Review booking request and send proposal');
   assert.match(task.description, /5-Day Weekend \(\$7,500\), check-in 2027-08-13, 75 guests/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM tours WHERE couple_id = ?').get(c.id).n, 0);
+});
+
+test('a booking request saves the guest count and the stay they asked for', () => {
+  const c = db.prepare("SELECT * FROM couples WHERE email = 'taylor@test.invalid'").get();
+  assert.equal(c.guest_count, 75);
+  assert.equal(c.checkin_date, '2027-08-13');
+  assert.equal(c.checkout_date, '2027-08-15');
+});
+
+test('guest counts are read from free text', () => {
+  const { parseGuestCount } = require('../services/websiteEnquiry');
+  assert.equal(parseGuestCount('80'), 80);
+  assert.equal(parseGuestCount('about 80 people'), 80);
+  assert.equal(parseGuestCount('70-80'), 80);
+  assert.equal(parseGuestCount('not sure yet'), null);
+  assert.equal(parseGuestCount(''), null);
+});
+
+test('the over-80 estimate wins when it is larger, and a backwards check-out is dropped', async () => {
+  await sendBooking({ ...booking, email: 'big@test.invalid', guestCount: '80', over80: 'Yes', over80Count: '95',
+    checkinDate: '2027-08-13', checkoutDate: '10/08/2027' });
+  const c = db.prepare("SELECT * FROM couples WHERE email = 'big@test.invalid'").get();
+  assert.equal(c.guest_count, 95);
+  assert.equal(c.checkin_date, '2027-08-13');
+  assert.equal(c.checkout_date, null);
 });
 
 test('a lead who sends a booking request becomes an inquiry without losing their record', async () => {

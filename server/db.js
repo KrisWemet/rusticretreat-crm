@@ -1524,6 +1524,9 @@ for (const sql of [
   'ALTER TABLE timeline_events ADD COLUMN locked INTEGER DEFAULT 0',
   // The guest count a couple gave when they enquired (it used to be dropped).
   'ALTER TABLE couples ADD COLUMN guest_count INTEGER',
+  // The stay a couple asked for on the website booking request.
+  'ALTER TABLE couples ADD COLUMN checkin_date DATE',
+  'ALTER TABLE couples ADD COLUMN checkout_date DATE',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes TEXT',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes_updated_at DATETIME',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes_updated_by TEXT',
@@ -1599,6 +1602,38 @@ runOnce('couple-details-from-bookings-v1', () => {
     n++;
   }
   console.log(`[migrate] couple details filled from bookings: ${n}`);
+});
+
+// Website enquiries used to keep the guest count and requested stay only in
+// the notes. Read them back from there (the latest answer wins), filling only
+// empty fields.
+runOnce('couple-details-from-website-notes-v1', () => {
+  const last = (notes, label) => {
+    const hits = [...notes.matchAll(new RegExp(`^${label}: (.+)$`, 'gm'))];
+    return hits.length ? hits[hits.length - 1][1].trim() : '';
+  };
+  const count = (t) => { const n = (t.match(/\d+/g) || []).map(Number).filter(x => x > 0 && x <= 1000); return n.length ? Math.max(...n) : null; };
+  const day = (t) => {
+    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) { m = t.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/); if (m) m = [m[0], m[3], m[2], m[1]]; }
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1 ? d.toISOString().slice(0, 10) : null;
+  };
+  const set = db.prepare(`UPDATE couples SET guest_count = COALESCE(guest_count, ?), checkin_date = COALESCE(checkin_date, ?),
+    checkout_date = COALESCE(checkout_date, ?) WHERE id = ?`);
+  let n = 0;
+  for (const c of db.prepare("SELECT id, notes FROM couples WHERE notes LIKE '%Website %'").all()) {
+    const guests = Math.max(count(last(c.notes, 'Ceremony & reception guests')) || 0, count(last(c.notes, 'Approximate total if over 80')) || 0)
+      || count(last(c.notes, 'Total guests')) || count(last(c.notes, 'Guests'));
+    const inDay = day(last(c.notes, 'Check-in date'));
+    let outDay = day(last(c.notes, 'Check-out date'));
+    if (inDay && outDay && outDay < inDay) outDay = null;
+    if (!guests && !inDay) continue;
+    set.run(guests || null, inDay, outDay, c.id);
+    n++;
+  }
+  console.log(`[migrate] guest counts and requested stays read from website notes: ${n}`);
 });
 
 runOnce('seed-email-templates-v1', () => {

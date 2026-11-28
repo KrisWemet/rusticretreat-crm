@@ -66,14 +66,18 @@ export default function Bookings() {
     const c = couples.find(x => String(x.id) === String(id))
     let next = { ...p, couple_id: id }
     if (!c) return next
-    if (!p.event_date && c.wedding_date) {
+    if (!p.event_date && c.checkin_date) {
+      // The stay they asked for on the website booking request.
+      next.event_date = c.checkin_date
+      if (!p.end_date && c.checkout_date) next.end_date = c.checkout_date
+    } else if (!p.event_date && c.wedding_date) {
       const t = new Date(`${c.wedding_date}T00:00:00Z`)
       if (t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() - 1)
       next.event_date = t.toISOString().slice(0, 10)
     }
     if (!p.package_name && c.venue_package && packages.some(x => x.name === c.venue_package)) next.package_name = c.venue_package
     if (!p.guest_count && c.guest_count) next.guest_count = String(c.guest_count)
-    next = withCheckOut(p, next)
+    if (!next.end_date) next = withCheckOut(p, next)
     const after = expectedTotal(packages, next)
     if (after != null && p.total_price === '') next.total_price = String(after)
     return next
