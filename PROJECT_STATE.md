@@ -35,7 +35,20 @@ section heading, intro and help line (`form_fields.section_title`,
 `section_intro`, `help_text`); the staff form editor does not edit those.
 The 2027 contract and Schedule A in `contract-templates/` were compared word
 for word with the owner's .docx templates (19 Aug 2026) on 28 Nov 2026 and
-match. When a couple submits
+match.
+
+**The owner's flow skips the proposal:** tour → booking questionnaire →
+contract. A new venue agreement fills in from the couple's latest
+questionnaire (`services/bookingToContract.js`): address, partner 2's phone
+and email, event type, check-in/check-out (`couples.checkin_date`/
+`checkout_date` when there is no booking), and, filed as the couple's own,
+on-site contacts, fireworks and planning interest and preferred contact (they
+see and can change these when signing). The questionnaire's choice wording
+differs from the agreement's; the mapping is in that file. When the last
+partner signs, a couple with no booking or invoices gets a booking and the
+standard payment schedule (`routes/contracts.js`). Proposals still work for
+anyone who wants them. On the questionnaire, check-in + package fills
+check-out (`FormFields.jsx`, `utils/packageDates.js`). When a couple submits
 it on their private link, `applyBookingQuestionnaire` (services/websiteEnquiry.js)
 fills their record: before they are booked their answers replace the date,
 package, guests and requested stay (`couples.checkin_date`/`checkout_date`);

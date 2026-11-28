@@ -21,6 +21,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/api/forms', require('../routes/forms'));
 app.use('/api/inquire', require('../routes/inquire'));
+app.use('/api/contracts', require('../routes/contracts'));
 let server, base;
 const staff = 'Bearer ' + jwt.sign({ userId: 1, email: 'a@test', name: 'Shannon', role: 'admin' }, process.env.JWT_SECRET);
 test.before(() => new Promise(r => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); }));
@@ -101,14 +102,14 @@ test("the couple's answers fill their record and ask staff for a proposal", asyn
   assert.equal(c.checkout_date, '2031-08-17');
   assert.equal(c.partner2_email, 'theo@test.invalid', 'partner 2’s email is saved');
   assert.match(c.notes, /Booking questionnaire \(sent from the CRM\)[\s\S]*Their vision: Lanterns in the trees/);
-  const tasks = db.prepare("SELECT * FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal'").all(id);
+  const tasks = db.prepare("SELECT * FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract'").all(id);
   assert.equal(tasks.length, 1);
   assert.match(tasks[0].description, /check-in 2031-08-15, 72 guests/);
 
   // Changing an answer later does not add a second task, and the year stays.
   answers[byLabel['Estimated ceremony & reception guest count']] = '80';
   assert.equal((await call('POST', `/api/forms/public/${token}`, { answers }, null)).status, 200);
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal'").get(id).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract'").get(id).n, 1);
   assert.equal(db.prepare('SELECT guest_count FROM couples WHERE id = ?').get(id).guest_count, 80);
 });
 
@@ -154,4 +155,46 @@ test('an older questionnaire on file is rewritten to the venue’s wording, answ
   assert.equal(f.section_title, '3. Package & Access');
   assert.equal(db.prepare('SELECT title FROM forms WHERE id = ?').get(fid).title, 'Booking questionnaire');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM form_responses WHERE field_id = ?').get(pkgField).n, answers, 'answers are kept');
+});
+
+test('a contract made straight after the questionnaire fills in from it (no proposal needed)', async () => {
+  const id = db.prepare(`INSERT INTO couples (partner1_name, partner2_name, email, phone, status)
+    VALUES ('Ivy', 'Jude', 'ivy@test.invalid', '780-555-0300', 'inquiry')`).run().lastInsertRowid;
+  const { body } = await call('POST', '/api/forms/booking-questionnaire/send', { couple_id: id, send: false });
+  const token = body.path.slice(6);
+  const page = (await call('GET', `/api/forms/public/${token}`, null, null)).body;
+  const f = Object.fromEntries(page.fields.map(x => [x.field_key, x.id]));
+  const answers = Object.fromEntries(page.fields.filter(x => x.value).map(x => [x.id, x.value]));
+  Object.assign(answers, {
+    [f.package]: pkg3(), [f.eventDate]: '2027-08-14', [f.checkinDate]: '2027-08-13', [f.checkoutDate]: '2027-08-15',
+    [f.client2Phone]: '780-555-0301', [f.client2Email]: 'jude@test.invalid', [f.address]: '1 Spruce Rd', [f.city]: 'Gunn',
+    [f.province]: 'AB', [f.postal]: 'T0E 1A0', [f.contactPref]: 'Text message', [f.eventType]: 'Wedding Weekend',
+    [f.contact1Name]: 'Sam Lee', [f.contact1Role]: 'Maid of honour', [f.contact1Phone]: '780-555-0302',
+    [f.contact2Name]: 'Ray Ito', [f.contact2Role]: 'Best man', [f.contact2Phone]: '780-555-0303',
+    [f.fireworks]: 'Maybe, let’s discuss later!', [f.planningSupport]: 'Day-Of Coordination', [f.guestCount]: '64',
+  });
+  assert.equal((await call('POST', `/api/forms/public/${token}`, { answers }, null)).status, 200);
+
+  const made = await call('POST', '/api/contracts', { couple_id: id, title: 'Venue agreement', template_packet: 'rental-2027' });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const v = require('../services/contractTemplate').getValues(made.body.id).values;
+  assert.equal(v.event_date, '2027-08-14');
+  assert.equal(v.setup_date, '2027-08-13', 'check-in from the questionnaire, with no booking yet');
+  assert.equal(v.teardown_date, '2027-08-15');
+  assert.ok(v.package && v.total_package_fee, 'package and its fee');
+  assert.equal(v.client2_phone, '780-555-0301');
+  assert.equal(v.client2_email, 'jude@test.invalid');
+  assert.equal(v.mailing_address, '1 Spruce Rd');
+  assert.equal(v.city, 'Gunn');
+  assert.equal(v.postal_code, 'T0E 1A0');
+  assert.equal(v.event_type, 'Wedding');
+  assert.equal(v.onsite1_name, 'Sam Lee');
+  assert.equal(v.onsite2_relationship, 'Best man');
+  assert.equal(v.fireworks_interest, 'undecided');
+  assert.equal(v.planning_support, 'day_of');
+  assert.equal(v.preferred_contact_method, 'text');
+  assert.equal(v.preferred_contact_details, '780-555-0300');
+  assert.equal(db.prepare('SELECT guest_count FROM contracts WHERE id = ?').get(made.body.id).guest_count, 64);
+  const task = db.prepare("SELECT * FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract'").get(id);
+  assert.match(task.description, /Contracts → New Contract/);
 });

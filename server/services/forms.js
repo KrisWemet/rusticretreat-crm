@@ -135,7 +135,7 @@ const BOOKING_QUESTIONS = [
 
   ['eventDate', 'Wedding / event date', 'date', null, true, { section: '2. Your Event' }],
   ['checkinDate', 'Check-in date', 'date', null, false, { help: 'Standard check-in time is 8:00 AM; standard check-out time is 8:00 PM.' }],
-  ['checkoutDate', 'Check-out date', 'date'],
+  ['checkoutDate', 'Check-out date', 'date', null, false, { help: 'Fills in from your check-in date and package; change it if you need to.' }],
   ['eventType', 'Event type', 'select', ['Wedding Weekend', 'Elopement', 'Other (describe below)']],
   ['eventTypeOther', 'If other, please describe'],
 
@@ -198,7 +198,7 @@ const BOOKING_QUESTIONS = [
 const HIDDEN_FROM_COUPLE = new Set(BOOKING_QUESTIONS.filter(q => q[5]?.websiteOnly).map(q => q[0]));
 // Bump when BOOKING_QUESTIONS' wording or order changes: the live form is
 // then rewritten to match (answers are kept; they hang off the question ids).
-const BOOKING_VERSION = 2;
+const BOOKING_VERSION = 3;
 
 const SYSTEM_FORMS = {
   'website-enquiry': {

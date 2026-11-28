@@ -23,7 +23,9 @@ router.get('/public/:token', publicLimiter, (req, res) => {
     form: { title: full.form.title, description: full.form.description, closing: full.form.closing_text || null },
     couple: `${full.assignment.partner1_name} & ${full.assignment.partner2_name}`,
     status: full.assignment.status,
-    fields: full.fields.filter(f => !forms.HIDDEN_FROM_COUPLE.has(f.field_key)).map(({ field_key, ...f }) => f),
+    // field_key (the website's field name, e.g. checkinDate) lets the page fill
+    // in check-out from check-in and the package.
+    fields: full.fields.filter(f => !forms.HIDDEN_FROM_COUPLE.has(f.field_key)),
   });
 });
 

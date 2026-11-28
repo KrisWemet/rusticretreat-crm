@@ -1,3 +1,5 @@
+import { defaultCheckOut } from '../utils/packageDates'
+
 // A form's questions as inputs. Shared by the staff fill-in screen and the
 // public page couples open from their private link, so both show the same
 // questions the same way. Checkbox answers are stored as 'Yes' / 'No', as the
@@ -7,8 +9,23 @@ export function parseOptions(options) {
   try { const v = JSON.parse(options); return Array.isArray(v) ? v : [] } catch { return String(options).split(',').map(s => s.trim()).filter(Boolean) }
 }
 
+// The booking questionnaire: choosing a check-in date and package fills in the
+// check-out date the package implies (3-Day Weekend: Friday to Sunday), as New
+// Booking does. A check-out date typed by hand is left alone.
+function fillCheckOut(fields, prev, next) {
+  const id = (key) => fields.find(f => f.field_key === key)?.id
+  const ci = id('checkinDate'), co = id('checkoutDate'), pk = id('package')
+  if (!ci || !co || !pk) return next
+  // Only a new check-in date or package moves check-out; typing check-out itself does not.
+  if (next[ci] === prev[ci] && next[pk] === prev[pk]) return next
+  const before = defaultCheckOut(prev[ci], prev[pk])
+  const after = defaultCheckOut(next[ci], next[pk])
+  const untouched = !prev[co] || prev[co] === before
+  return after && untouched ? { ...next, [co]: after } : next
+}
+
 export default function FormFields({ fields, values, onChange, inputClass = 'input-field' }) {
-  const set = (id) => (v) => onChange({ ...values, [id]: v })
+  const set = (id) => (v) => onChange(fillCheckOut(fields, values, { ...values, [id]: v }))
   return (
     <div className="space-y-4">
       {fields.map(field => {

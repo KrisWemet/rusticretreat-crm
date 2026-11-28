@@ -135,7 +135,7 @@ test('a booking request becomes an inquiry with its answers, package and a propo
   assert.match(c.notes, /Their vision: Barefoot ceremony in the trees/);
   assert.doesNotMatch(c.notes, /ignored/);
   const task = db.prepare('SELECT * FROM tasks WHERE couple_id = ?').get(c.id);
-  assert.equal(task.title, 'Review booking request and send proposal');
+  assert.equal(task.title, 'Review booking request and send the contract');
   assert.match(task.description, /5-Day Weekend \(\$7,500\), check-in 2027-08-13, 75 guests/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM tours WHERE couple_id = ?').get(c.id).n, 0);
 });

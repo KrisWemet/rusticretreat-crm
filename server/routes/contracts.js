@@ -272,6 +272,11 @@ router.post('/', authenticateToken, (req, res) => {
         const booking = db.prepare('SELECT * FROM bookings WHERE couple_id = ? ORDER BY id LIMIT 1').get(couple_id);
         const option = tpl.packageOptionFor(packet, booking?.package_name || couple.venue_package);
         const fee = option ? tpl.packagePriceWithTax(packet, option) : null;
+        // The couple's booking questionnaire, if they filled one in: their
+        // address, event type, stay and on-site contacts go straight into the
+        // agreement, so a couple can go from questionnaire to contract with no
+        // proposal in between.
+        const q = require('../services/bookingToContract').questionnaireSeed(couple, booking);
         const seed = {
           // Fixed amounts the template declares, such as the $1,000 damage
           // deposit set by Section 4.2.
@@ -283,10 +288,13 @@ router.post('/', authenticateToken, (req, res) => {
           client1_phone: couple.phone,
           agreement_date: require('../services/schedule').albertaToday(),
           event_date:    couple.wedding_date || booking?.event_date,
-          setup_date:    booking?.event_date,
-          teardown_date: booking?.end_date,
+          // Check-in and check-out: the booking's, else the stay they asked for.
+          setup_date:    booking?.event_date || couple.checkin_date,
+          teardown_date: booking?.end_date || couple.checkout_date,
           package:       option,
           total_package_fee: fee != null ? fee.toFixed(2) : null,
+          // Last, so a questionnaire answer is not blanked by an empty column.
+          ...Object.fromEntries(Object.entries(q.venue).filter(([, v]) => v)),
         };
         tpl.saveValues(
           result.lastInsertRowid,
@@ -294,6 +302,12 @@ router.post('/', authenticateToken, (req, res) => {
           'venue',
           packet,
         );
+        // The couple's own answers (on-site contacts, fireworks and planning
+        // interest, preferred contact) are filed as theirs. They see every one
+        // when they sign and can change it there.
+        const clientSeed = Object.fromEntries(Object.entries(q.client).filter(([, v]) => v));
+        if (Object.keys(clientSeed).length) tpl.saveValues(result.lastInsertRowid, clientSeed, 'client', packet);
+        if (couple.guest_count) db.prepare('UPDATE contracts SET guest_count = COALESCE(guest_count, ?) WHERE id = ?').run(couple.guest_count, result.lastInsertRowid);
         // The same summary columns a field save keeps up to date.
         db.prepare('UPDATE contracts SET wedding_date = COALESCE(wedding_date, ?), package_name = COALESCE(package_name, ?), total_price = COALESCE(total_price, ?) WHERE id = ?')
           .run(seed.event_date || null, option ? tpl.packageName(packet, { package: option }) : null, fee, result.lastInsertRowid);
