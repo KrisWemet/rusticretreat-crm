@@ -117,7 +117,7 @@ test('website enquiries and booking requests are saved as editable form response
   const cid = db.prepare("SELECT id FROM couples WHERE email = 'ada@test.invalid'").get().id;
   const list = (await call('GET', `/api/forms/couple/${cid}`)).body;
   assert.deepEqual(list.map(a => [a.title, a.status, a.filled_by]).sort(), [
-    ['Website booking request', 'completed', 'website'],
+    ['Booking questionnaire', 'completed', 'website'],
     ['Website enquiry (contact page)', 'completed', 'website'],
   ]);
   const enquiry = (await call('GET', `/api/forms/assignments/${list.find(a => a.system_key === 'website-enquiry').id}`)).body;

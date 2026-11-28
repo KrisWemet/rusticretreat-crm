@@ -7,6 +7,8 @@ const email = require('../services/email');
 const forms = require('../services/forms');
 const { saveFields } = forms;
 
+const { logActivity } = require('../services/activity');
+
 const staffName = (req) => `staff: ${req.user?.name || req.user?.email || 'staff'}`;
 
 // ── Public: a couple filling in a form from their private link ───────────────
@@ -21,16 +23,28 @@ router.get('/public/:token', publicLimiter, (req, res) => {
     form: { title: full.form.title, description: full.form.description },
     couple: `${full.assignment.partner1_name} & ${full.assignment.partner2_name}`,
     status: full.assignment.status,
-    fields: full.fields.map(({ field_key, ...f }) => f),
+    fields: full.fields.filter(f => !forms.HIDDEN_FROM_COUPLE.has(f.field_key)).map(({ field_key, ...f }) => f),
   });
 });
 
 router.post('/public/:token', publicLimiter, (req, res) => {
   const a = forms.assignmentForToken(req.params.token);
   if (!a) return res.status(404).json({ error: 'This link has expired or is no longer valid. Please ask Rustic Retreat for a new one.' });
-  const result = forms.saveAnswers(a, req.body.answers, { by: 'couple', complete: true });
+  // Hidden questions are not on the couple's page, so keep their answers.
+  const hidden = db.prepare(`SELECT r.field_id, r.value FROM form_responses r JOIN form_fields ff ON ff.id = r.field_id
+    WHERE r.assignment_id = ? AND ff.field_key IN (${[...forms.HIDDEN_FROM_COUPLE].map(() => '?').join(',')})`).all(a.id, ...forms.HIDDEN_FROM_COUPLE);
+  const answers = { ...(req.body.answers || {}) };
+  for (const h of hidden) answers[h.field_id] = h.value;
+  const result = forms.saveAnswers(a, answers, { by: 'couple', complete: true });
   if (!result.ok) return res.status(400).json({ error: result.error });
   const full = forms.fullAssignment(a.id);
+  if (full.form.system_key === 'booking-request') {
+    // The booking questionnaire fills the couple's record and asks staff to
+    // send a proposal, as the website's version does.
+    const notice = require('../services/websiteEnquiry').applyBookingQuestionnaire(a.couple_id, forms.answersByKey(a.id));
+    if (notice) Promise.resolve(email.sendWebsiteSubmissionAdmin({ kind: 'booking-request', coupleId: a.couple_id, ...notice })).catch(() => {});
+    return res.json({ success: true });
+  }
   // Tell staff a form came back; a mail failure never fails the couple's save.
   Promise.resolve(email.sendFormCompletedAdmin({
     coupleNames: `${full.assignment.partner1_name} & ${full.assignment.partner2_name}`,
@@ -185,6 +199,32 @@ router.post('/assignments/:assignmentId/link', authenticateToken, async (req, re
     });
   }
   res.json({ path, expires_at: expires, sent: !!delivery.delivered, sent_to: full.assignment.couple_email, error: delivery.delivered ? null : delivery.error });
+});
+
+// ── Admin: send the couple the booking questionnaire ─────────────────────────
+// One click from their client page: the questionnaire (with what the CRM
+// already knows filled in) and a private link by email. send: false only
+// makes the link, for staff to text or paste.
+router.post('/booking-questionnaire/send', authenticateToken, async (req, res) => {
+  const coupleId = Number(req.body.couple_id);
+  const made = coupleId && forms.bookingQuestionnaireFor(coupleId);
+  if (!made) return res.status(404).json({ error: 'Couple not found' });
+  const full = forms.fullAssignment(made.assignment.id);
+  const { token, expires } = forms.issueLink(made.assignment.id);
+  const path = `/form/${token}`;
+  const coupleNames = `${full.assignment.partner1_name} & ${full.assignment.partner2_name}`;
+  let delivery = { delivered: false, error: 'Not sent' };
+  if (req.body.send !== false) {
+    delivery = await email.sendBookingQuestionnaire({
+      to: full.assignment.couple_email, cc: full.assignment.partner2_email, coupleId, coupleNames, path,
+    });
+    if (delivery.delivered) {
+      logActivity(req, { action: 'form.booking_questionnaire_sent', entity: 'form_assignment', entityId: made.assignment.id,
+        coupleId, summary: `Booking questionnaire sent to ${coupleNames}` });
+    }
+  }
+  res.json({ assignment_id: made.assignment.id, path, expires_at: expires, sent: !!delivery.delivered,
+    sent_to: full.assignment.couple_email, error: delivery.delivered ? null : delivery.error });
 });
 
 router.delete('/assignments/:assignmentId', authenticateToken, (req, res) => {

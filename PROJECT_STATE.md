@@ -23,6 +23,16 @@ The public website's contact and booking-request forms post to the CRM
 (`/api/inquire/website`, `/api/inquire/booking-request`); the CRM emails the
 venue, and the site falls back to Formspree if the CRM is unreachable.
 
+**The booking questionnaire is also sent from the CRM** ("Send booking
+questionnaire" on a couple's page, Forms card). It is the same system form as
+the website's booking-request page (`forms.system_key = 'booking-request'`,
+questions in `BOOKING_QUESTIONS` in `services/forms.js`). When a couple submits
+it on their private link, `applyBookingQuestionnaire` (services/websiteEnquiry.js)
+fills their record: before they are booked their answers replace the date,
+package, guests and requested stay (`couples.checkin_date`/`checkout_date`);
+after that they only fill gaps. Website dates arrive day first (DD/MM/YYYY) and
+are filed as ISO so the date boxes can show them.
+
 **Live:** `https://crm.rusticretreatalberta.ca` (signing links on `sign.`), on Railway,
 project `refreshing-analysis` (auto-generated name), service `rusticretreat-crm`.
 

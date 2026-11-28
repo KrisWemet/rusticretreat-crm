@@ -270,6 +270,25 @@ async function sendFormLink({ to, cc, coupleNames, formTitle, path }) {
   });
 }
 
+// The booking questionnaire, sent by staff (usually after the couple's tour).
+async function sendBookingQuestionnaire({ to, cc, coupleId, coupleNames, path }) {
+  const url = `${BASE_URL}${path}`;
+  const recipients = [...new Set([to, cc].filter(Boolean))];
+  return send({
+    kind: 'booking-questionnaire',
+    coupleId,
+    to: recipients,
+    subject: 'Your Rustic Retreat booking questionnaire',
+    text: `Hi ${coupleNames},\n\nThank you for your interest in Rustic Retreat! When you're ready to book, please fill in our booking questionnaire. It tells us your dates, package and guest numbers so we can check availability and prepare your proposal.\n\nFill it in here: ${url}\n\nWe've filled in what we already know; please check it. You can come back to this link to change your answers. If you have any questions, just reply to this email.\n\nWarm regards,\nRustic Retreat`,
+    html: `<p>Hi <strong>${esc(coupleNames)}</strong>,</p>
+<p>Thank you for your interest in Rustic Retreat! When you're ready to book, please fill in our booking questionnaire. It tells us your dates, package and guest numbers so we can check availability and prepare your proposal.</p>
+<p style="margin:24px 0"><a href="${esc(url)}" style="background:#e11d48;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600">Fill in the questionnaire</a></p>
+<p>Or copy this link: <a href="${esc(url)}">${esc(url)}</a></p>
+<p style="color:#64748b;font-size:14px">We've filled in what we already know; please check it. You can come back to this link to change your answers.</p>
+<p>Warm regards,<br>Rustic Retreat</p>`,
+  });
+}
+
 // The Final Details Form link. Its deadline and the lock come from the rental
 // agreement (Section 2.3): counts are final once submitted.
 async function sendFinalDetailsLink({ to, coupleId, coupleNames, url, deadline }) {
@@ -752,6 +771,7 @@ module.exports = {
   sendNewMessageCouple,
   sendNewLeadAdmin,
   sendFormLink,
+  sendBookingQuestionnaire,
   sendFormCompletedAdmin,
   sendCoupleMessageAdmin,
   sendWebsiteSubmissionAdmin,
