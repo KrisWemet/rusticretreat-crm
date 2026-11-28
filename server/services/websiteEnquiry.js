@@ -12,7 +12,7 @@
 // is copied into wedding_date.
 
 const db = require('../db');
-const { recordSystemSubmission } = require('./forms');
+const { recordSystemSubmission, BOOKING_QUESTIONS } = require('./forms');
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july',
   'august', 'september', 'october', 'november', 'december'];
@@ -46,6 +46,13 @@ function parseWeddingDate(text) {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// A guest count typed as free text: "80", "about 80", "70-80" (the larger, so
+// planning errs on the safe side). Nothing usable → null.
+function parseGuestCount(text) {
+  const nums = (clip(text, 100).match(/\d+/g) || []).map(Number).filter(n => n > 0 && n <= 1000);
+  return nums.length ? Math.max(...nums) : null;
+}
 
 /**
  * Record one website enquiry. Returns { ok: true, coupleId, created } or
@@ -92,14 +99,14 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
       // A repeat enquiry adds to the record instead of being turned away.
       coupleId = existing.id; created = false;
       db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?),
-                  wedding_date = COALESCE(wedding_date, ?) WHERE id = ?`)
-        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, parseWeddingDate(weddingText), coupleId);
+                  wedding_date = COALESCE(wedding_date, ?), guest_count = COALESCE(guest_count, ?) WHERE id = ?`)
+        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, parseWeddingDate(weddingText), parseGuestCount(guests), coupleId);
     } else {
       created = true;
       coupleId = db.prepare(`
-        INSERT INTO couples (partner1_name, partner2_name, email, phone, wedding_date, status, pipeline_stage, notes, budget_total)
-        VALUES (?, ?, ?, ?, ?, 'inquiry', 'tour', ?, 0)
-      `).run(partner1, partner2, email, phone, parseWeddingDate(weddingText), note).lastInsertRowid;
+        INSERT INTO couples (partner1_name, partner2_name, email, phone, wedding_date, status, pipeline_stage, notes, budget_total, guest_count)
+        VALUES (?, ?, ?, ?, ?, 'inquiry', 'tour', ?, 0, ?)
+      `).run(partner1, partner2, email, phone, parseWeddingDate(weddingText), note, parseGuestCount(guests)).lastInsertRowid;
     }
 
     // Every website enquiry asks for a site tour, so it starts in the Tour column.
@@ -120,7 +127,7 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
     const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
     db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
       .run('Follow up on website enquiry and book their tour',
-        `${names} wrote in through the website contact form. The website promises a reply within 24 hours${prefers ? `; they prefer ${prefers}` : ''}.`,
+        `${names} wrote in through the website contact form. The website promises a reply within 24 hours${prefers ? `; they prefer ${prefers}` : ''}. After their tour, send the booking questionnaire from their client page (Forms).`,
         coupleId, tomorrow);
     // The answers as an editable form response on the couple's record.
     recordSystemSubmission('website-enquiry', coupleId, body);
@@ -135,55 +142,11 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
 // moves the couple to 'inquiry' and asks staff to review it and send a
 // proposal; it books nothing, since dates and price are confirmed by staff.
 
-// Labels as the website shows them, so the notes read the way the couple saw
-// the questions. Fields not listed here are ignored.
-const BOOKING_FIELDS = [
-  ['package', 'Package'],
-  ['eventDate', 'Wedding / event date'],
-  ['backupDate', 'Second-choice date'],
-  ['checkinDate', 'Check-in date'],
-  ['checkoutDate', 'Check-out date'],
-  ['eventType', 'Event type'],
-  ['eventTypeOther', 'Event type (other)'],
-  ['guestCount', 'Ceremony & reception guests'],
-  ['totalGuestCount', 'Total guests'],
-  ['over80', 'More than 80 ceremony/reception guests?'],
-  ['over80Count', 'Approximate total if over 80'],
-  ['overnightGuests', 'Overnight camping guests'],
-  ['tents', 'Tents'],
-  ['rvs', 'RVs'],
-  ['client1Phone', 'Client 1 phone'],
-  ['client2Phone', 'Client 2 phone'],
-  ['contactPref', 'Preferred contact method'],
-  ['contactPhone', 'Best phone for texts'],
-  ['contactEmail', 'Best email'],
-  ['address', 'Mailing address'],
-  ['city', 'City'],
-  ['province', 'Province'],
-  ['postal', 'Postal code'],
-  ['contact1Name', 'Day-of contact 1'],
-  ['contact1Role', 'Contact 1 role'],
-  ['contact1Phone', 'Contact 1 phone'],
-  ['contact2Name', 'Day-of contact 2'],
-  ['contact2Role', 'Contact 2 role'],
-  ['contact2Phone', 'Contact 2 phone'],
-  ['activities', 'Special guest activities?'],
-  ['activitiesDetail', 'Activities'],
-  ['drones', 'Drones?'],
-  ['structures', 'Temporary structures?'],
-  ['structuresDetail', 'Structures'],
-  ['pets', 'Pets attending?'],
-  ['dj', 'DJ or band?'],
-  ['caterer', 'Caterer?'],
-  ['generator', 'Generator needed?'],
-  ['powerOther', 'Other items needing power'],
-  ['fireworks', 'Fireworks?'],
-  ['fireworksBudget', 'Fireworks budget'],
-  ['heardAbout', 'Heard about us'],
-  ['vision', 'Their vision'],
-  ['photoPermission', 'Photo & story permission'],
-  ['anythingElse', 'Anything else'],
-];
+// Labels as the questionnaire shows them, so the notes read the way the couple
+// saw the questions. Fields not listed here are ignored. (Names, email and the
+// form year are recorded separately.)
+const NOT_IN_NOTES = new Set(['bookingForm', 'client1Name', 'client2Name', 'email']);
+const BOOKING_FIELDS = BOOKING_QUESTIONS.filter(([key]) => !NOT_IN_NOTES.has(key)).map(([key, label]) => [key, label]);
 
 // The booking form asks for DD/MM/YYYY; its check-in picker gives YYYY-MM-DD.
 function parseDayFirst(text) {
@@ -195,9 +158,12 @@ function parseDayFirst(text) {
   return parseWeddingDate(s);
 }
 
-// "3-Day Weekend ($6,500)" → the CRM's package of that length, e.g. "5-Day
-// Weekend ($7,500)" → "5-Day Experience". Unmatched text is left out.
+// A CRM package name as is (the CRM's own questionnaire offers them), or the
+// website's "3-Day Weekend ($6,500)" → the CRM's package of that length, e.g.
+// "5-Day Weekend ($7,500)" → "5-Day Experience". Unmatched text is left out.
 function matchPackage(text) {
+  const exact = db.prepare('SELECT name FROM packages WHERE name = ?').get(clip(text, 100));
+  if (exact) return exact.name;
   const m = clip(text, 100).match(/(\d+)\s*-?\s*Day/i);
   if (!m) return null;
   const row = db.prepare("SELECT name FROM packages WHERE name LIKE ? ORDER BY is_active DESC, id LIMIT 1").get(`${m[1]}-Day%`);
@@ -218,6 +184,13 @@ function recordBookingRequest(body = {}, now = new Date()) {
   const phone2 = clip(body.client2Phone, 40) || null;
   const weddingDate = parseDayFirst(body.eventDate) || parseDayFirst(body.checkinDate);
   const pkg = matchPackage(body.package);
+  // Ceremony & reception guests (or the "over 80" estimate, if larger), else the total.
+  const guestCount = Math.max(parseGuestCount(body.guestCount) || 0, parseGuestCount(body.over80Count) || 0)
+    || parseGuestCount(body.totalGuestCount);
+  // The stay they asked for; a check-out before check-in is dropped.
+  const checkin = parseDayFirst(body.checkinDate);
+  let checkout = parseDayFirst(body.checkoutDate);
+  if (checkin && checkout && checkout < checkin) checkout = null;
   const heard = clip(body.heardAbout, 200) || null;
   const today = now.toISOString().slice(0, 10);
 
@@ -235,16 +208,18 @@ function recordBookingRequest(body = {}, now = new Date()) {
       // A lead who now asks to book is an inquiry; later stages are left alone.
       db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), partner2_phone = COALESCE(partner2_phone, ?),
                   wedding_date = COALESCE(wedding_date, ?), venue_package = COALESCE(venue_package, ?),
-                  referral_source = COALESCE(referral_source, ?),
+                  referral_source = COALESCE(referral_source, ?), guest_count = COALESCE(guest_count, ?),
+                  checkin_date = COALESCE(checkin_date, ?), checkout_date = COALESCE(checkout_date, ?),
                   status = CASE WHEN status = 'lead' THEN 'inquiry' ELSE status END WHERE id = ?`)
-        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, phone2, weddingDate, pkg, heard, coupleId);
+        .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, phone2, weddingDate, pkg, heard,
+          guestCount, checkin, checkout, coupleId);
     } else {
       created = true;
       coupleId = db.prepare(`
         INSERT INTO couples (partner1_name, partner2_name, email, phone, partner2_phone, wedding_date, venue_package,
-                             status, notes, budget_total, referral_source)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'inquiry', ?, 0, ?)
-      `).run(partner1, partner2, email, phone, phone2, weddingDate, pkg, note, heard).lastInsertRowid;
+                             status, notes, budget_total, referral_source, guest_count, checkin_date, checkout_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'inquiry', ?, 0, ?, ?, ?, ?)
+      `).run(partner1, partner2, email, phone, phone2, weddingDate, pkg, note, heard, guestCount, checkin, checkout).lastInsertRowid;
     }
 
     const summary = [clip(body.package, 100), clip(body.checkinDate, 20) && `check-in ${clip(body.checkinDate, 20)}`,
@@ -254,8 +229,10 @@ function recordBookingRequest(body = {}, now = new Date()) {
       .run('Review booking request and send proposal',
         `${partner1} & ${partner2} sent a booking request through the website${summary ? ` (${summary})` : ''}. Check the dates are free, then send a proposal. Their answers are in the client notes.`,
         coupleId, tomorrow);
-    recordSystemSubmission('booking-request', coupleId, body,
-      BOOKING_FIELDS.map(([key, label]) => [key, label]));
+    // Dates are filed as 2027-08-14 so the form's date boxes can show them.
+    const filed = { ...body };
+    for (const key of ['eventDate', 'backupDate', 'checkinDate', 'checkoutDate']) filed[key] = parseDayFirst(body[key]) || body[key];
+    recordSystemSubmission('booking-request', coupleId, filed);
     return { coupleId, created };
   });
 
@@ -264,4 +241,51 @@ function recordBookingRequest(body = {}, now = new Date()) {
   return { ok: true, ...record(), notice: { coupleNames: `${partner1} & ${partner2}`, email, answers: mailAnswers } };
 }
 
-module.exports = { recordWebsiteEnquiry, recordBookingRequest, parseWeddingDate, parseDayFirst };
+// The same questionnaire, filled in by the couple on the private link staff
+// sent from the CRM. Its answers are already saved on the form; this brings
+// them onto the couple's record and asks staff to send a proposal. Before the
+// couple is booked their answers are the latest word, so they replace the
+// date, package, guests and stay; after that they only fill gaps.
+function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
+  const c = db.prepare('SELECT * FROM couples WHERE id = ?').get(coupleId);
+  if (!c) return null;
+  const early = ['lead', 'inquiry'].includes(c.status);
+  const guestCount = Math.max(parseGuestCount(answers.guestCount) || 0, parseGuestCount(answers.over80Count) || 0)
+    || parseGuestCount(answers.totalGuestCount);
+  const checkin = parseDayFirst(answers.checkinDate);
+  let checkout = parseDayFirst(answers.checkoutDate);
+  if (checkin && checkout && checkout < checkin) checkout = null;
+  const v = {
+    wedding_date: parseDayFirst(answers.eventDate) || checkin, venue_package: matchPackage(answers.package),
+    guest_count: guestCount || null, checkin_date: checkin, checkout_date: checkout,
+    phone: clip(answers.client1Phone, 40) || null, partner2_phone: clip(answers.client2Phone, 40) || null,
+    referral_source: clip(answers.heardAbout, 200) || null,
+  };
+  const replace = early ? ['wedding_date', 'venue_package', 'guest_count', 'checkin_date', 'checkout_date'] : [];
+  const sets = Object.keys(v).map(k => (replace.includes(k) ? `${k} = COALESCE(?, ${k})` : `${k} = COALESCE(${k}, ?)`));
+  const today = now.toISOString().slice(0, 10);
+  const lines = BOOKING_FIELDS.map(([key, label]) => [label, clip(answers[key], 2000)]).filter(([, x]) => x).map(([l, x]) => `${l}: ${x}`);
+  const note = [`Booking questionnaire (sent from the CRM), ${today}:`, ...lines].join('\n');
+  const names = `${c.partner1_name} & ${c.partner2_name}`;
+  db.transaction(() => {
+    db.prepare(`UPDATE couples SET ${sets.join(', ')}, notes = ?,
+      status = CASE WHEN status = 'lead' THEN 'inquiry' ELSE status END WHERE id = ?`)
+      .run(...Object.values(v), c.notes ? `${c.notes}\n\n${note}` : note, coupleId);
+    // One "send proposal" task at a time: a couple changing their answers
+    // does not pile up tasks.
+    const open = db.prepare("SELECT id FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal' AND COALESCE(completed, 0) = 0").get(coupleId);
+    if (!open && early) {
+      const summary = [clip(answers.package, 100), checkin && `check-in ${checkin}`, guestCount && `${guestCount} guests`].filter(Boolean).join(', ');
+      const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+      db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
+        .run('Review booking questionnaire and send proposal',
+          `${names} filled in the booking questionnaire${summary ? ` (${summary})` : ''}. Check the dates are free, then send a proposal. Their answers are under Forms on their client page.`,
+          coupleId, tomorrow);
+    }
+  })();
+  const mailAnswers = [['Couple', names], ['Email', c.email],
+    ...BOOKING_FIELDS.map(([key, label]) => [label, clip(answers[key], 2000)]).filter(([, x]) => x)];
+  return { coupleNames: names, email: c.email, answers: mailAnswers };
+}
+
+module.exports = { recordWebsiteEnquiry, recordBookingRequest, applyBookingQuestionnaire, parseWeddingDate, parseDayFirst, parseGuestCount };

@@ -221,7 +221,7 @@ export default function Clients() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Wedding Date" type="date" value={form.wedding_date} onChange={f('wedding_date')} />
-            <Input label="Estimated guests" type="number" min="1" max="100" value={form.guest_count} onChange={f('guest_count')} />
+            <Input label="Estimated guests" type="number" min="1" value={form.guest_count} onChange={f('guest_count')} />
             <Select label="How they heard about us" value={form.referral_source} onChange={f('referral_source')}>
               <option value="">Not specified</option>
               {withCurrent(REFERRAL_SOURCES, form.referral_source).map(s => <option key={s} value={s}>{s}</option>)}

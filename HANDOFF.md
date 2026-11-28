@@ -181,8 +181,10 @@ Both repos have their own PR numbers, and both have used the branch name `claude
   - **Couple:** creates or updates an **Inquiry** from both clients' names, email and phones.
   - **Other details:** the wedding date (DD/MM/YYYY, falling back to check-in), the package matched by length ("5-Day Weekend" becomes "5-Day Experience") and how they heard about the venue.
   - **Known couple:** a lead moves to inquiry. Later stages and anything already on file are kept.
-  - **Notes and form:** every answer goes into the notes, plus a completed "Website booking request" form.
+  - **Notes and form:** every answer goes into the notes, plus a completed "Booking questionnaire" form (it was called "Website booking request"; the title updates itself).
+  - **Guests and stay:** the guest count and the check-in/check-out they asked for are saved on the couple (`guest_count`, `checkin_date`, `checkout_date`), so New Proposal and New Booking fill them in.
   - **Task:** adds a high-priority "Review booking request and send proposal" task. Nothing is booked automatically.
+- **Sent from the CRM:** staff can also send the same questionnaire from the couple's page ("Send booking questionnaire"). It opens with what the CRM knows filled in; the couple's answers fill their record and add a "Review booking questionnaire and send proposal" task, and the venue gets the answers by email. Sending again re-sends the same questionnaire with a fresh link.
 - **Spam:** a hidden `_gotcha` honeypot is dropped by both Formspree and the CRM. The CRM endpoint allows 10 an hour per IP address.
 - **Verified live:** a test enquiry reached the live CRM at 16:42 UTC on 26 Sep 2026 and returned 201. The first test was sent from a page loaded before the website update, so nothing arrived. Hard-refresh before testing.
 - **Deploys:** the CRM went out at 16:34 and 16:47 UTC, and the website on Vercel at 16:36 UTC, on 26 Sep 2026.
@@ -215,7 +217,7 @@ Both repos have their own PR numbers, and both have used the branch name `claude
   - **Lifetime:** 60 days, and a new link replaces the old one.
   - **Notice:** staff are emailed when it comes back.
   - **Code:** `server/services/forms.js` and `server/routes/forms.js`. The public page is `client/src/pages/PublicForm.jsx`, and `/form/` is on both public-path lists: `server/index.js` and `AuthContext.jsx`.
-- **Website forms:** "Website enquiry (contact page)" and "Website booking request" are created automatically (`forms.system_key`). Their questions map to website fields by `form_fields.field_key`.
+- **Website forms:** "Website enquiry (contact page)" and "Booking questionnaire" are created automatically (`forms.system_key`). Their questions map to website fields by `form_fields.field_key`.
 - **Fixed:** editing a form's questions used to delete every answer to it. Questions are now updated in place by id.
 - **Email sending:** now supports several recipients and a reply-to (`server/services/email.js`).
 

@@ -151,8 +151,10 @@ export default function Proposals() {
       if (String(f.couple_id) !== String(id)) return f
       let next = { ...f }
       const names = `${c.partner1_name} & ${c.partner2_name}`
-      next.event_date = f.event_date || b?.event_date || friday(c.wedding_date)
-      next.end_date = f.end_date || b?.end_date || ''
+      // Check-in: their booking, else the stay they asked for on the website,
+      // else the Friday before a Saturday wedding.
+      next.event_date = f.event_date || b?.event_date || c.checkin_date || friday(c.wedding_date)
+      next.end_date = f.end_date || b?.end_date || (!b && next.event_date === c.checkin_date ? c.checkout_date || '' : '')
       next.guest_count = f.guest_count || b?.guest_count || c.guest_count || ''
       if (!f.title) {
         const when = c.wedding_date || next.event_date
@@ -165,7 +167,8 @@ export default function Proposals() {
         next.package_name = pkg.name
         next.items = [{ label: pkg.name, description: pkg.description || '', quantity: 1, unit_price: price, amount: price, kind: 'package' }, ...f.items]
       }
-      return withCheckOut(f, next)
+      // A check-out from the booking or the couple stands; otherwise the package sets it.
+      return next.end_date ? next : withCheckOut(f, next)
     })
   }
 

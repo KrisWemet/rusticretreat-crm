@@ -405,6 +405,7 @@ router.post('/public/:token/accept', publicActionLimit, (req, res) => {
     title: proposal.title,
     total: proposal.total,
     acceptedName: accepted_name,
+    coupleId: proposal.couple_id,
   });
 
   res.json({ success: true });

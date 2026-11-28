@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import { format, parseISO } from 'date-fns'
-import { PencilIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { PencilIcon, PlusIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import FillFormModal from './FillFormModal'
 
 const when = (s) => (s ? format(parseISO(String(s).replace(' ', 'T')), 'MMM d, yyyy') : '')
@@ -17,6 +17,8 @@ export default function CoupleForms({ coupleId, api }) {
   const [forms, setForms] = useState([])
   const [pick, setPick] = useState('')
   const [open, setOpen] = useState(null)
+  const [sending, setSending] = useState(false)
+  const [link, setLink] = useState('')
 
   const load = () => api.get(`/api/forms/couple/${coupleId}`).then(r => setItems(r.data)).catch(err => toast.error(err.response?.data?.error || "Could not load this couple's forms. Check your connection and refresh."))
   useEffect(() => {
@@ -36,11 +38,30 @@ export default function CoupleForms({ coupleId, api }) {
     }
   }
 
+  // The booking questionnaire: emailed to the couple with what the CRM already
+  // knows filled in. If the email fails, the link is shown to copy instead.
+  const sent = items.some(a => a.system_key === 'booking-request' && a.filled_by !== 'website')
+  const sendQuestionnaire = async () => {
+    if (!confirm(sent ? 'Send the booking questionnaire again? The couple gets a fresh link to the same questionnaire, with their answers kept.' : 'Email the couple the booking questionnaire?')) return
+    setSending(true); setLink('')
+    try {
+      const { data } = await api.post('/api/forms/booking-questionnaire/send', { couple_id: Number(coupleId) })
+      if (data.sent) toast.success(`Booking questionnaire sent to ${data.sent_to}`)
+      else { setLink(`${window.location.origin}${data.path}`); toast.error(`The email did not go out${data.error ? ` (${data.error})` : ''}. Copy the link below and send it yourself.`) }
+      await load()
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Could not send the questionnaire')
+    } finally { setSending(false) }
+  }
+
   return (
     <div className="bg-white rounded-xl border border-gray-100 p-6">
       <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
         <h2 className="font-semibold text-gray-900">Forms</h2>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <button type="button" onClick={sendQuestionnaire} disabled={sending} className="btn-primary text-sm py-1.5 disabled:opacity-60">
+            <PaperAirplaneIcon className="w-4 h-4" /> {sending ? 'Sending…' : sent ? 'Resend booking questionnaire' : 'Send booking questionnaire'}
+          </button>
           <select aria-label="Choose a form to add" value={pick} onChange={e => setPick(e.target.value)} className="input-field text-sm py-1.5 w-56">
             <option value="">Add a form…</option>
             {forms.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
@@ -48,6 +69,12 @@ export default function CoupleForms({ coupleId, api }) {
           <button type="button" onClick={add} disabled={!pick} className="btn-secondary text-sm py-1.5 disabled:opacity-50"><PlusIcon className="w-4 h-4" /> Add</button>
         </div>
       </div>
+      {link && (
+        <div className="mb-3 text-sm bg-amber-50 border border-amber-200 rounded-lg p-3">
+          <p className="text-amber-800 mb-1">Questionnaire link (send it to the couple yourself):</p>
+          <input readOnly value={link} onFocus={e => e.target.select()} aria-label="Questionnaire link" className="input-field text-xs" />
+        </div>
+      )}
       {items.length === 0 ? <p className="text-sm text-gray-400">No forms yet.</p> : (
         <div className="divide-y divide-gray-100">
           {items.map(a => (
