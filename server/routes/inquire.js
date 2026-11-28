@@ -156,7 +156,7 @@ router.post('/website', rateLimit({ windowMs: 3600000, max: 10, name: 'website-e
 
 // ── Public: copy of the website's 2026/2027 booking-request forms ─────────────
 // Same arrangement as the contact form: Formspree emails the venue, and this
-// records the couple as an inquiry with a "review and send proposal" task.
+// records the couple as an inquiry with a "review and send the contract" task.
 router.post('/booking-request', rateLimit({ windowMs: 3600000, max: 10, name: 'website-booking-request' }), (req, res) =>
   respondToWebsite(req, res, 'booking-request', recordBookingRequest(req.body)));
 

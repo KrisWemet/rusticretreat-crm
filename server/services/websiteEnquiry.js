@@ -237,8 +237,8 @@ function recordBookingRequest(body = {}, now = new Date()) {
       clip(body.guestCount, 60) && `${clip(body.guestCount, 60)} guests`].filter(Boolean).join(', ');
     const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
     db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
-      .run('Review booking request and send proposal',
-        `${partner1} & ${partner2} sent a booking request through the website${summary ? ` (${summary})` : ''}. Check the dates are free, then send a proposal. Their answers are in the client notes.`,
+      .run('Review booking request and send the contract',
+        `${partner1} & ${partner2} sent a booking request through the website${summary ? ` (${summary})` : ''}. Check the dates are free, then Contracts → New Contract: the agreement fills in from their answers, which are also in the client notes.`,
         coupleId, tomorrow);
     // Dates are filed as 2027-08-14 so the form's date boxes can show them.
     const filed = { ...body };
@@ -254,7 +254,7 @@ function recordBookingRequest(body = {}, now = new Date()) {
 
 // The same questionnaire, filled in by the couple on the private link staff
 // sent from the CRM. Its answers are already saved on the form; this brings
-// them onto the couple's record and asks staff to send a proposal. Before the
+// them onto the couple's record and asks staff to send the contract. Before the
 // couple is booked their answers are the latest word, so they replace the
 // date, package, guests and stay; after that they only fill gaps.
 function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
@@ -283,15 +283,15 @@ function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
     db.prepare(`UPDATE couples SET ${sets.join(', ')}, notes = ?,
       status = CASE WHEN status = 'lead' THEN 'inquiry' ELSE status END WHERE id = ?`)
       .run(...Object.values(v), c.notes ? `${c.notes}\n\n${note}` : note, coupleId);
-    // One "send proposal" task at a time: a couple changing their answers
+    // One "send the contract" task at a time: a couple changing their answers
     // does not pile up tasks.
-    const open = db.prepare("SELECT id FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send proposal' AND COALESCE(completed, 0) = 0").get(coupleId);
+    const open = db.prepare("SELECT id FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract' AND COALESCE(completed, 0) = 0").get(coupleId);
     if (!open && early) {
       const summary = [clip(answers.package, 100), checkin && `check-in ${checkin}`, guestCount && `${guestCount} guests`].filter(Boolean).join(', ');
       const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
       db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
-        .run('Review booking questionnaire and send proposal',
-          `${names} filled in the booking questionnaire${summary ? ` (${summary})` : ''}. Check the dates are free, then send a proposal. Their answers are under Forms on their client page.`,
+        .run('Review booking questionnaire and send the contract',
+          `${names} filled in the booking questionnaire${summary ? ` (${summary})` : ''}. Check the dates are free, then Contracts → New Contract: the agreement fills in from their answers (under Forms on their client page).`,
           coupleId, tomorrow);
     }
   })();
