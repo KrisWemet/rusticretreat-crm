@@ -146,6 +146,7 @@ export default function Proposals() {
     if (a.unit === 'per_guest') { qty = Math.max(0, guests - INCLUDED_GUESTS); label = `${a.name}` }
     const price = packagePriceFor(a, form.event_date)
     if (a.price_placeholder) toast(`${a.name} has a placeholder price. Check it before sending.`, { icon: '⚠️' })
+    if (a.price_from) toast(`${a.name} starts at $${price}. Change the price on its line to what you agreed.`, { icon: '✏️' })
     const amount = Math.round(qty * price * 100) / 100
     setForm(f => ({ ...f, items: [...f.items, { label, description: a.description || '', quantity: qty, unit_price: price, amount, kind: 'addon' }] }))
   }
@@ -341,9 +342,9 @@ export default function Proposals() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Add-on:</span>
-                  {addons.map(a => (
+                  {addons.filter(a => !a.plus_budget).map(a => (
                     <button key={a.id} onClick={() => addAddon(a)} className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200">
-                      + {a.name} {a.unit === 'per_guest' ? `($${packagePriceFor(a, form.event_date)}/guest)` : a.unit === 'per_night' ? `($${packagePriceFor(a, form.event_date)}/night)` : `($${packagePriceFor(a, form.event_date)})`}{a.price_placeholder ? ' · placeholder' : ''}
+                      + {a.name} {a.unit === 'per_guest' ? `($${packagePriceFor(a, form.event_date)}/guest)` : a.unit === 'per_night' ? `($${packagePriceFor(a, form.event_date)}/night)` : `(${a.price_from ? 'from ' : ''}$${packagePriceFor(a, form.event_date)})`}{a.price_placeholder ? ' · placeholder' : ''}
                     </button>
                   ))}
                   <button onClick={addCustomItem} className="text-xs px-2.5 py-1 rounded-full border border-dashed border-slate-300 text-slate-500 hover:bg-slate-50">+ Custom line</button>

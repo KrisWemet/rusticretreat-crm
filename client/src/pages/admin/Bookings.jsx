@@ -62,10 +62,16 @@ export default function Bookings() {
   // Locations offered: the venue's spaces plus anything typed on earlier bookings.
   const spaces = (base, key) => [...new Set([...base, ...bookings.map(b => b[key]).filter(Boolean)])]
   const unitLabel = { per_guest: ' per guest', per_night: ' per night' }
+  // "$250 incl. GST + their budget" for fireworks, "from $600" for a starting price.
+  const addonPriceText = (a) => {
+    const p = `$${Number(a.price).toLocaleString('en-CA')}`
+    if (a.plus_budget) return `${p}${a.price_includes_gst ? ' incl. GST' : ''} + their budget`
+    return `${a.price_from ? 'from ' : ''}${p}${unitLabel[a.unit] || ''}`
+  }
   const addAddon = (e) => {
     const a = addons.find(x => String(x.id) === e.target.value)
     if (!a) return
-    const item = `${a.name} – $${Number(a.price).toLocaleString('en-CA')}${unitLabel[a.unit] || ''}`
+    const item = `${a.name} – ${addonPriceText(a)}`
     setForm(p => ({ ...p, add_ons: p.add_ons ? `${p.add_ons}, ${item}` : item }))
   }
 
@@ -265,7 +271,7 @@ export default function Bookings() {
             {addons.length > 0 && (
               <select aria-label="Add an add-on from the list" className="input-field text-sm" value="" onChange={addAddon}>
                 <option value="">+ Add from the add-on list...</option>
-                {addons.map(a => <option key={a.id} value={a.id}>{a.name} – ${Number(a.price).toLocaleString('en-CA')}{unitLabel[a.unit] || ''}</option>)}
+                {addons.map(a => <option key={a.id} value={a.id}>{a.name} – {addonPriceText(a)}</option>)}
               </select>
             )}
           </div>

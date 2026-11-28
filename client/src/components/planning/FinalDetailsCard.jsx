@@ -156,7 +156,7 @@ export default function FinalDetailsCard({ api, coupleId, onChanged }) {
             ))}
           </dl>
           {!!rec.rv_over_30ft && <p className="text-xs text-amber-700">One or more RVs is over 30 ft: send them the alternate exit route.</p>}
-          {rec.extras.length > 0 && <p className="text-sm text-slate-700"><span className="text-slate-500">Extras: </span>{rec.extras.map(e => `${e.name} × ${e.quantity}`).join(' · ')}</p>}
+          {rec.extras.length > 0 && <p className="text-sm text-slate-700"><span className="text-slate-500">Extras: </span>{rec.extras.map(e => (e.plus_budget ? `${e.name} (budget ${fdMoney(e.budget || 0)})` : `${e.name} × ${e.quantity}`)).join(' · ')}</p>}
           {rec.notes && <p className="text-sm text-slate-700 whitespace-pre-wrap"><span className="text-slate-500">Notes: </span>{rec.notes}</p>}
           <QuoteSummary quote={v.quote} title="Overage fees (as submitted)" />
           <div className="flex flex-wrap items-center gap-2">

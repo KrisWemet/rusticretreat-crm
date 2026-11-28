@@ -33,7 +33,7 @@ export default function ExtrasCard({ api, coupleId, onChanged }) {
   if (!v) return <div className="card p-6 text-sm text-slate-400">Loading extras…</div>
 
   const byId = Object.fromEntries(v.catalog.map(a => [String(a.id), a]))
-  const blankRow = () => ({ addon_id: '', label: '', quantity: 1, unit_price: '' })
+  const blankRow = () => ({ addon_id: '', label: '', quantity: 1, unit_price: '', budget: '' })
   const start = () => { setRows([blankRow()]); setForm({ description: 'Extras', due_date: v.default_due, notes: '' }); setOpen(true) }
   const setRow = (i, patch) => setRows(rs => rs.map((r, j) => {
     if (j !== i) return r
@@ -44,18 +44,32 @@ export default function ExtrasCard({ api, coupleId, onChanged }) {
       const a = byId[patch.addon_id]
       next.unit_price = a ? (a.price_placeholder ? '' : String(a.year_price)) : ''
       next.label = ''
+      next.budget = ''
+      if (a?.plus_budget) next.quantity = 1
     }
     return next
   }))
-  const lineTotal = (r) => r2((Number(r.quantity) || 0) * (Number(r.unit_price) || 0))
-  const subtotal = r2(rows.reduce((s, r) => s + lineTotal(r), 0))
-  const gst = r2(subtotal * v.gst_rate / 100)
+  // Mirrors server/services/extras.js: GST on ordinary lines; a GST-included
+  // price (fireworks' $250) carries its GST inside; a budget adds none.
+  const priced = (r) => {
+    const a = byId[r.addon_id]
+    const gross = r2((Number(r.quantity) || 0) * (Number(r.unit_price) || 0))
+    const budget = a?.plus_budget ? r2(Number(r.budget) || 0) : 0
+    if (a?.price_includes_gst) {
+      const net = r2(gross / (1 + v.gst_rate / 100))
+      return { lines: r2(net + budget), taxable: 0, inside: r2(gross - net), total: r2(gross + budget) }
+    }
+    return { lines: r2(gross + budget), taxable: gross, inside: 0, total: r2(gross + gross * v.gst_rate / 100 + budget) }
+  }
+  const lineTotal = (r) => priced(r).lines
+  const subtotal = r2(rows.reduce((s, r) => s + priced(r).lines, 0))
+  const gst = r2(r2(rows.reduce((s, r) => s + priced(r).taxable, 0) * v.gst_rate / 100) + rows.reduce((s, r) => s + priced(r).inside, 0))
 
   const submit = async (e) => {
     e.preventDefault()
     const items = rows.map(r => (r.addon_id === 'custom' || !r.addon_id
       ? { label: r.label, quantity: Number(r.quantity), unit_price: r.unit_price }
-      : { addon_id: Number(r.addon_id), quantity: Number(r.quantity), unit_price: r.unit_price === '' ? null : r.unit_price }))
+      : { addon_id: Number(r.addon_id), quantity: Number(r.quantity), unit_price: r.unit_price === '' ? null : r.unit_price, ...(byId[r.addon_id]?.plus_budget ? { budget: r.budget } : {}) }))
     if (!confirm(`Create an invoice for ${money(subtotal + gst)} (GST included), due ${day(form.due_date)}?`)) return
     setBusy(true)
     try {
@@ -110,7 +124,7 @@ export default function ExtrasCard({ api, coupleId, onChanged }) {
                     <label htmlFor={`${p}-item-${i}`} className="block text-[11px] text-slate-500">Extra</label>
                     <select id={`${p}-item-${i}`} name={`ex-item-${i}`} required className="input-field" value={r.addon_id} onChange={e => setRow(i, { addon_id: e.target.value })}>
                       <option value="">Choose…</option>
-                      {v.catalog.map(x => <option key={x.id} value={x.id}>{x.name} · {x.price_placeholder ? 'placeholder price' : `${money(x.year_price)} ${x.unit_text}`}</option>)}
+                      {v.catalog.map(x => <option key={x.id} value={x.id}>{x.name} · {x.price_placeholder ? 'placeholder price' : x.plus_budget ? `${money(x.year_price)}${x.price_includes_gst ? ' incl. GST' : ''} + their budget` : `${x.price_from ? 'from ' : ''}${money(x.year_price)} ${x.unit_text}`}</option>)}
                       <option value="custom">Something else (type it)</option>
                     </select>
                   </div>
@@ -125,7 +139,7 @@ export default function ExtrasCard({ api, coupleId, onChanged }) {
                     <input id={`${p}-qty-${i}`} name={`ex-qty-${i}`} type="number" min="0.01" step="0.01" required className="input-field" value={r.quantity} onChange={e => setRow(i, { quantity: e.target.value })} />
                   </div>
                   <div className="col-span-5 sm:col-span-2">
-                    <label htmlFor={`${p}-price-${i}`} className="block text-[11px] text-slate-500">Price each ($)</label>
+                    <label htmlFor={`${p}-price-${i}`} className="block text-[11px] text-slate-500">{a?.price_includes_gst ? 'Price incl. GST ($)' : 'Price each ($)'}</label>
                     <input id={`${p}-price-${i}`} name={`ex-price-${i}`} type="number" min="0" step="0.01" required={custom || !!a?.price_placeholder} className="input-field" value={r.unit_price}
                       onChange={e => setRow(i, { unit_price: e.target.value })} placeholder={a?.price_placeholder ? 'Type it' : ''} />
                   </div>
@@ -134,6 +148,15 @@ export default function ExtrasCard({ api, coupleId, onChanged }) {
                     <button type="button" className="text-xs text-red-600 hover:underline" aria-label={`Remove line ${i + 1}`} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}>✕</button>
                   </div>
                   {a?.price_placeholder && <p className="col-span-12 text-xs text-amber-700">{a.name} still has a placeholder price. Type what you are charging, or set the real price in Packages &amp; Add-Ons.</p>}
+                  {a?.price_from && <p className="col-span-12 text-xs text-slate-600">{a.name} starts at {money(a.year_price)}. Type the price you agreed with the couple.</p>}
+                  {a?.plus_budget && (
+                    <div className="col-span-12 sm:col-span-6">
+                      <label htmlFor={`${p}-budget-${i}`} className="block text-[11px] text-slate-500">Their budget for the fireworks ($), no GST added</label>
+                      <input id={`${p}-budget-${i}`} name={`ex-budget-${i}`} type="number" min="1" step="0.01" required className="input-field" value={r.budget}
+                        onChange={e => setRow(i, { budget: e.target.value })} placeholder="e.g. 500" />
+                      <p className="text-[11px] text-slate-500 mt-1">The fireworks company's GST is inside the budget. The {money(Number(r.unit_price) || 0)} service charge {a.price_includes_gst ? 'already includes GST' : 'has GST added'}.</p>
+                    </div>
+                  )}
                 </div>
               )
             })}

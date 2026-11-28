@@ -45,14 +45,20 @@ export function QuoteSummary({ quote, title = 'Overage fees' }) {
   )
 }
 
-// values: { guests, campers, tents, rvs, rv_over_30ft, notes, extras: [{addon_id, quantity}] }
+// values: { guests, campers, tents, rvs, rv_over_30ft, notes, extras: [{addon_id, quantity, budget?}] }
 export default function FinalDetailsFields({ rates, offered = [], values, onChange, disabled = false, idPrefix = 'fd', nights }) {
   const set = (k, v) => onChange({ ...values, [k]: v })
   const qty = (id) => values.extras?.find(e => e.addon_id === id)?.quantity ?? ''
+  const budgetOf = (id) => values.extras?.find(e => e.addon_id === id)?.budget ?? ''
   const setQty = (id, q) => {
     const rest = (values.extras || []).filter(e => e.addon_id !== id)
     const n = Number(q)
     onChange({ ...values, extras: q === '' || !n ? rest : [...rest, { addon_id: id, quantity: n }] })
+  }
+  // Fireworks: yes or no, and the couple's budget for the fireworks themselves.
+  const setBudgetExtra = (id, on, budget) => {
+    const rest = (values.extras || []).filter(e => e.addon_id !== id)
+    onChange({ ...values, extras: on ? [...rest, { addon_id: id, quantity: 1, budget }] : rest })
   }
   const r = rates
   const night = nights ? ` for ${nights} night${nights === 1 ? '' : 's'}` : ''
@@ -84,7 +90,26 @@ export default function FinalDetailsFields({ rates, offered = [], values, onChan
           <legend className="text-base font-semibold text-slate-900 mb-1">Extras</legend>
           <p className="text-xs text-slate-500 mb-3">Leave blank anything you don’t need.</p>
           <div className="space-y-3">
-            {offered.map(a => (
+            {offered.map(a => a.plus_budget ? (
+              <div key={a.id} className="rounded-lg border border-slate-200 p-3">
+                <label className="flex items-start gap-3 text-sm text-slate-700">
+                  <input id={`${idPrefix}-extra-${a.id}`} name={`${idPrefix}-extra-${a.id}`} type="checkbox" className="mt-1" disabled={disabled}
+                    checked={qty(a.id) !== ''} onChange={e => setBudgetExtra(a.id, e.target.checked, budgetOf(a.id))} />
+                  <span className="flex-1">
+                    <span className="font-medium text-slate-800">{a.name}</span>
+                    <span className="block text-xs text-slate-500">{money(a.price)} service charge{a.price_includes_gst ? ' (GST included)' : ''}, plus your budget for the fireworks themselves. The fireworks company's GST is already in your budget, so no GST is added to it. Fireworks are confirmed the week before, subject to fire bans.</span>
+                  </span>
+                </label>
+                {qty(a.id) !== '' && (
+                  <div className="mt-2 pl-7">
+                    <label htmlFor={`${idPrefix}-budget-${a.id}`} className="block text-sm font-medium text-slate-800">Your fireworks budget ($)</label>
+                    <input id={`${idPrefix}-budget-${a.id}`} name={`${idPrefix}-budget-${a.id}`} type="number" inputMode="decimal" min="1" step="1" required disabled={disabled}
+                      value={budgetOf(a.id)} onChange={e => setBudgetExtra(a.id, true, e.target.value)} placeholder="e.g. 500"
+                      className="w-32 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-50" />
+                  </div>
+                )}
+              </div>
+            ) : (
               <div key={a.id} className="flex items-center gap-3">
                 <input id={`${idPrefix}-extra-${a.id}`} name={`${idPrefix}-extra-${a.id}`} type="number" inputMode="numeric" min="0" step="1" disabled={disabled}
                   value={qty(a.id)} onChange={e => setQty(a.id, e.target.value)} aria-label={`How many: ${a.name}`}
@@ -112,6 +137,6 @@ export default function FinalDetailsFields({ rates, offered = [], values, onChan
 export const emptyValues = (v = {}) => ({
   guests: v.guests ?? '', campers: v.campers ?? '', tents: v.tents ?? '', rvs: v.rvs ?? '',
   rv_over_30ft: !!v.rv_over_30ft, notes: v.notes || '',
-  extras: (v.extras || []).map(e => ({ addon_id: e.addon_id, quantity: e.quantity })),
+  extras: (v.extras || []).map(e => ({ addon_id: e.addon_id, quantity: e.quantity, ...(e.budget != null ? { budget: e.budget } : {}) })),
 })
 export { money as fdMoney }

@@ -46,7 +46,7 @@ router.get('/couple/:coupleId', authenticateToken, (req, res) => {
 router.post('/couple/:coupleId/quote', authenticateToken, (req, res) => {
   if (!coupleOf(req.params.coupleId)) return res.status(404).json({ error: 'Couple not found' });
   const stay = stayFor(req.params.coupleId);
-  const { lines, errors } = extras.cleanExtraLines(req.body.items, { checkIn: stay?.check_in || null });
+  const { lines, errors } = extras.cleanExtraLines(req.body.items, { checkIn: stay?.check_in || null, gstRate: getRates().gst_rate });
   res.json({ ...extras.withGstLine(lines, getRates().gst_rate), errors });
 });
 
@@ -55,7 +55,7 @@ router.post('/couple/:coupleId', authenticateToken, (req, res) => {
     const c = coupleOf(req.params.coupleId);
     if (!c) return res.status(404).json({ error: 'Couple not found' });
     const stay = stayFor(c.id);
-    const { lines, errors } = extras.cleanExtraLines(req.body.items, { checkIn: stay?.check_in || null });
+    const { lines, errors } = extras.cleanExtraLines(req.body.items, { checkIn: stay?.check_in || null, gstRate: getRates().gst_rate });
     if (errors.length) return res.status(400).json({ error: errors.join('. ') });
     const due = isDay(req.body.due_date) ? req.body.due_date : defaultDue(stay);
     const priced = extras.withGstLine(lines, getRates().gst_rate);

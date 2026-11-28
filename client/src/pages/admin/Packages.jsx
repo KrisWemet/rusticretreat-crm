@@ -4,7 +4,7 @@ import { PlusIcon, PencilIcon, TrashIcon, CheckCircleIcon, XCircleIcon } from '@
 import toast from 'react-hot-toast'
 
 const EMPTY = { name: '', description: '', price: '', max_guests: '', includes: '', is_active: true, seasons: [] }
-const EMPTY_ADDON = { name: '', description: '', price: '', unit: 'flat', on_final_form: true, unit_label: '', seasons: [], price_placeholder: false }
+const EMPTY_ADDON = { name: '', description: '', price: '', unit: 'flat', on_final_form: true, unit_label: '', seasons: [], price_placeholder: false, price_from: false, plus_budget: false, price_includes_gst: false }
 const UNIT_LABEL = { flat: 'flat', per_guest: 'per guest', per_night: 'per night' }
 
 export default function Packages() {
@@ -32,7 +32,8 @@ export default function Packages() {
   function openAddonAdd() { setAddonForm(EMPTY_ADDON); setAddonModal('add') }
   function openAddonEdit(a) {
     setAddonForm({ name: a.name, description: a.description || '', price: a.price, unit: a.unit, on_final_form: !!a.on_final_form, unit_label: a.unit_label || '',
-      seasons: Object.entries(a.season_prices || {}).map(([year, price]) => ({ year, price })), price_placeholder: !!a.price_placeholder })
+      seasons: Object.entries(a.season_prices || {}).map(([year, price]) => ({ year, price })), price_placeholder: !!a.price_placeholder,
+      price_from: !!a.price_from, plus_budget: !!a.plus_budget, price_includes_gst: !!a.price_includes_gst })
     setAddonModal(a)
   }
   async function saveAddon() {
@@ -40,6 +41,7 @@ export default function Packages() {
     try {
       const payload = { name: addonForm.name, description: addonForm.description || null, price: parseFloat(addonForm.price), unit: addonForm.unit, on_final_form: !!addonForm.on_final_form,
         unit_label: addonForm.unit_label.trim() || null, price_placeholder: !!addonForm.price_placeholder,
+        price_from: !!addonForm.price_from, plus_budget: !!addonForm.plus_budget, price_includes_gst: !!addonForm.price_includes_gst,
         season_prices: Object.fromEntries(addonForm.seasons.filter(r => r.year && r.price !== '').map(r => [String(r.year), parseFloat(r.price)])) }
       if (addonModal === 'add') { await api.post('/api/addons', payload); toast.success('Add-on created') }
       else { await api.put(`/api/addons/${addonModal.id}`, payload); toast.success('Add-on updated') }
@@ -216,7 +218,10 @@ export default function Packages() {
                   <span className="font-medium text-slate-800 text-sm">{a.name}</span>
                   <span className="text-xs text-slate-400">${Number(a.price).toLocaleString()} {a.unit_label || UNIT_LABEL[a.unit]}</span>
                   {a.price_placeholder && <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium" title="Not offered to couples, and staff must type a price to bill it, until you set the real price">Placeholder price</span>}
-                  {a.on_final_form && !a.price_placeholder && <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">On Final Details Form</span>}
+                  {a.on_final_form && !a.price_placeholder && !a.price_from && <span className="text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">On Final Details Form</span>}
+                  {a.price_from && <span className="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700" title="Staff type the agreed price when billing it">Starting price</span>}
+                  {a.price_includes_gst && <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">GST included</span>}
+                  {a.plus_budget && <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800" title="The couple's budget is added with no GST">+ couple's budget</span>}
                 </div>
                 {a.description && <p className="text-xs text-slate-400 truncate">{a.description}</p>}
                 {Object.keys(a.season_prices || {}).length > 0 && (
@@ -291,6 +296,21 @@ export default function Packages() {
                 <input type="checkbox" name="addon-on-final-form" className="mt-0.5" checked={!!addonForm.on_final_form}
                   onChange={e => setAddonForm(f => ({ ...f, on_final_form: e.target.checked }))} />
                 <span>Offer on the Final Details Form <span className="block text-xs text-slate-500">Couples can choose it, with a quantity, when they send their final numbers (propane, firewood, generator…).</span></span>
+              </label>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="addon-price-from" className="mt-0.5" checked={!!addonForm.price_from}
+                  onChange={e => setAddonForm(f => ({ ...f, price_from: e.target.checked }))} />
+                <span>This is a starting price ("from $600") <span className="block text-xs text-slate-500">You type the price agreed with the couple when you bill it. Kept off the Final Details Form, so nobody is charged the starting price by accident (Day-of Coordination).</span></span>
+              </label>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="addon-includes-gst" className="mt-0.5" checked={!!addonForm.price_includes_gst}
+                  onChange={e => setAddonForm(f => ({ ...f, price_includes_gst: e.target.checked }))} />
+                <span>The price includes GST <span className="block text-xs text-slate-500">The couple pays exactly this price; the GST is worked out inside it ($250 is $238.10 + $11.90 GST).</span></span>
+              </label>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="addon-plus-budget" className="mt-0.5" checked={!!addonForm.plus_budget}
+                  onChange={e => setAddonForm(f => ({ ...f, plus_budget: e.target.checked }))} />
+                <span>Plus the couple's own budget <span className="block text-xs text-slate-500">The couple gives a budget (for fireworks, the fireworks themselves). It is added as its own line with no GST, because the supplier's GST is already in it.</span></span>
               </label>
             </div>
             <div className="flex gap-3 px-6 pb-6">

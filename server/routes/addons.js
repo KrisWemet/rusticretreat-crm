@@ -28,25 +28,25 @@ router.get('/', authenticateToken, (req, res) => {
 });
 
 router.post('/', authenticateToken, (req, res) => {
-  const { name, description, price, unit, on_final_form, unit_label, season_prices, price_placeholder } = req.body;
+  const { name, description, price, unit, on_final_form, unit_label, season_prices, price_placeholder, price_from, plus_budget, price_includes_gst } = req.body;
   if (!name || price == null || price === '') return res.status(400).json({ error: 'name and price are required' });
   const p = Number(price);
   if (!Number.isFinite(p) || p < 0) return res.status(400).json({ error: 'The price must be 0 or more' });
   const seasons = seasonsOr400(res, season_prices);
   if (!seasons.ok) return;
   const result = db.prepare(
-    `INSERT INTO addons (name, description, price, unit, on_final_form, unit_label, season_prices, price_placeholder)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO addons (name, description, price, unit, on_final_form, unit_label, season_prices, price_placeholder, price_from, plus_budget, price_includes_gst)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(String(name).trim(), description || null, p, UNITS.includes(unit) ? unit : 'flat',
     on_final_form === false || on_final_form === 0 ? 0 : 1, String(unit_label || '').trim().slice(0, 60) || null,
-    seasons.value, bool(price_placeholder) ? 1 : 0);
+    seasons.value, bool(price_placeholder) ? 1 : 0, bool(price_from) ? 1 : 0, bool(plus_budget) ? 1 : 0, bool(price_includes_gst) ? 1 : 0);
   res.status(201).json(presentAddon(get(result.lastInsertRowid)));
 });
 
 router.put('/:id', authenticateToken, (req, res) => {
   const existing = get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Add-on not found' });
-  const { name, description, price, unit, is_active, on_final_form, unit_label, season_prices, price_placeholder } = req.body;
+  const { name, description, price, unit, is_active, on_final_form, unit_label, season_prices, price_placeholder, price_from, plus_budget, price_includes_gst } = req.body;
   if (price != null && price !== '' && (!Number.isFinite(Number(price)) || Number(price) < 0)) return res.status(400).json({ error: 'The price must be 0 or more' });
   let seasonValue = existing.season_prices;
   if (season_prices !== undefined) {
@@ -59,8 +59,9 @@ router.put('/:id', authenticateToken, (req, res) => {
   const pricesChanged = newPrice !== existing.price || (seasonValue || null) !== (existing.season_prices || null);
   const placeholder = price_placeholder !== undefined ? (bool(price_placeholder) ? 1 : 0)
     : (existing.price_placeholder && pricesChanged ? 0 : existing.price_placeholder || 0);
+  const flag = (v, old) => (v !== undefined ? (bool(v) ? 1 : 0) : (old || 0));
   db.prepare(`UPDATE addons SET name = ?, description = ?, price = ?, unit = ?, is_active = ?, on_final_form = ?,
-      unit_label = ?, season_prices = ?, price_placeholder = ? WHERE id = ?`).run(
+      unit_label = ?, season_prices = ?, price_placeholder = ?, price_from = ?, plus_budget = ?, price_includes_gst = ? WHERE id = ?`).run(
     name ?? existing.name,
     description ?? existing.description,
     newPrice,
@@ -70,6 +71,9 @@ router.put('/:id', authenticateToken, (req, res) => {
     unit_label !== undefined ? (String(unit_label || '').trim().slice(0, 60) || null) : existing.unit_label,
     seasonValue,
     placeholder,
+    flag(price_from, existing.price_from),
+    flag(plus_budget, existing.plus_budget),
+    flag(price_includes_gst, existing.price_includes_gst),
     req.params.id
   );
   const after = get(req.params.id);
