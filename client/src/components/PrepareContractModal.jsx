@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import Modal from './ui/Modal'
 import ContractDocument from './ContractDocument'
+import { datedDue } from '../utils/contractDue'
 import toast from 'react-hot-toast'
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/24/solid'
 
@@ -15,7 +16,7 @@ import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/24/so
  * sign an incomplete one; this screen is how the venue sees what is outstanding
  * before it gets that far.
  */
-export default function PrepareContractModal({ contract, onClose, onSaved }) {
+export default function PrepareContractModal({ contract, onClose, onSaved, onSignNow }) {
   // The axios client is taken from context and read through a ref, never
   // received as a prop. getAdminAxios() builds a NEW instance on every call, so
   // passing api={getAdminAxios()} handed this component a different object on
@@ -160,11 +161,12 @@ export default function PrepareContractModal({ contract, onClose, onSaved }) {
     const total = num(values.total_package_fee)
     return rows.map(r => ({
       ...r,
+      due: datedDue(r.due_text ?? r.due, values),
       amount: r.tbd ? null
             : r.pct != null ? total * (r.pct / 100)
             : num(values.damage_deposit),
     }))
-  }, [data?.payment_schedule, values.total_package_fee, values.damage_deposit])
+  }, [data?.payment_schedule, values.total_package_fee, values.damage_deposit, values.setup_date, values.agreement_date])
 
   const jumpTo = (key) => {
     const el = document.getElementById(`f-${key}`)
@@ -209,7 +211,7 @@ export default function PrepareContractModal({ contract, onClose, onSaved }) {
             <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
               <CheckCircleIcon className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
               <p className="text-sm text-emerald-800">
-                All venue details are filled in. You can sign and send this to the couple.
+                All venue details are filled in. {onSignNow ? 'Next: Sign & Lock, which sends partner 1 their signing link.' : 'You can sign and send this to the couple.'}
               </p>
             </div>
           ) : (
@@ -282,6 +284,15 @@ export default function PrepareContractModal({ contract, onClose, onSaved }) {
                              text-white text-sm font-semibold px-5 py-2 rounded-xl transition-colors">
                   {saving ? 'Saving…' : 'Save venue details'}
                 </button>
+                {/* Saving only stores the details; signing is the next step. Offer
+                    it here once everything is filled in and saved. */}
+                {ready && !dirty && onSignNow && (
+                  <button type="button" onClick={onSignNow}
+                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700
+                               text-white text-sm font-semibold px-5 py-2 rounded-xl transition-colors">
+                    Next: Sign &amp; Lock →
+                  </button>
+                )}
               </div>
             </div>
           )}

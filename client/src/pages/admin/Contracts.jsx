@@ -748,6 +748,7 @@ export default function Contracts() {
         contract={prepContract}
         onClose={() => setPrepContract(null)}
         onSaved={fetchData}
+        onSignNow={() => { const c = prepContract; setPrepContract(null); openVenueSign(c) }}
       />
 
       {/* ── Create modal ───────────────────────────────────────────────── */}
