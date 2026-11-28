@@ -7,6 +7,7 @@ import { PlusIcon, CalendarDaysIcon, MapPinIcon, UsersIcon, CurrencyDollarIcon, 
 import toast from 'react-hot-toast'
 import { format, parseISO } from 'date-fns'
 import { packagePriceFor, withGst } from '../../utils/packagePrice'
+import { defaultCheckOut, withCheckOut } from '../../utils/packageDates'
 import { CEREMONY_SPACES, RECEPTION_SPACES } from '../../utils/options'
 
 const paymentStyle = {
@@ -46,10 +47,11 @@ export default function Bookings() {
   const [form, setForm] = useState(emptyForm)
   const f = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }))
 
-  // Changing the package or check-in date refills the total, unless staff have
-  // typed their own figure (anything other than the previous suggestion).
+  // Changing the package or check-in date refills the total and the check-out
+  // date, unless staff have typed their own (anything other than the previous
+  // suggestion).
   const fPriced = (k) => (e) => setForm(p => {
-    const next = { ...p, [k]: e.target.value }
+    const next = withCheckOut(p, { ...p, [k]: e.target.value })
     const before = expectedTotal(packages, p)
     const after = expectedTotal(packages, next)
     const untouched = p.total_price === '' || (before != null && Number(p.total_price) === before)
@@ -236,7 +238,12 @@ export default function Bookings() {
           </Select>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Check-In Date" type="date" value={form.event_date} onChange={fPriced('event_date')} required />
-            <Input label="Check-Out Date" type="date" value={form.end_date} onChange={f('end_date')} />
+            <div>
+              <Input label="Check-Out Date" type="date" value={form.end_date} onChange={f('end_date')} />
+              {form.end_date && form.end_date === defaultCheckOut(form.event_date, form.package_name) && (
+                <p className="text-xs text-slate-500 mt-1">Filled in from the {form.package_name}. Change it if this stay is different.</p>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select label="Package" value={form.package_name} onChange={fPriced('package_name')}>

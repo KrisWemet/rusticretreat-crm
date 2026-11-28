@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { logActivity } = require('../services/activity');
-const { assertBookable, sendRuleError } = require('../services/bookingRules');
+const { assertBookable, sendRuleError, defaultEndDate } = require('../services/bookingRules');
 
 // Get all bookings
 router.get('/', authenticateToken, (req, res) => {
@@ -68,7 +68,7 @@ router.post('/', authenticateToken, (req, res) => {
           ceremony_location, reception_location, catering_type, special_requests,
           payment_status, deposit_paid, total_price, add_ons)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(couple_id, event_date, end_date || null, start_time || null, end_time || null, package_name || null,
+      `).run(couple_id, event_date, end_date || defaultEndDate(event_date, package_name), start_time || null, end_time || null, package_name || null,
         guest_count || null, ceremony_location || null, reception_location || null,
         catering_type || null, special_requests || null, payment_status || 'pending',
         deposit_paid || 0, total_price || 0, add_ons || null);

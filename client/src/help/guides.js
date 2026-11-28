@@ -227,7 +227,7 @@ export const pageGuides = [
     path: '/bookings',
     summary: 'The details of each confirmed wedding: dates, package, guest count, add-ons, locations and price.',
     whatYouCanDo: [
-      'Create or edit a booking: check-in and check-out dates, package, guest count, ceremony and reception locations, add-ons, food and beverage notes, special requests.',
+      'Create or edit a booking: check-in date, package, guest count, ceremony and reception locations, add-ons, food and beverage notes, special requests. The check-out date fills itself in from the package (3-Day Weekend: Friday to Sunday; 5-Day: five days); change it if the stay is different.',
       'Set the Total Package Price (CAD, incl. GST).',
       'Search bookings and switch between upcoming and past.',
     ],

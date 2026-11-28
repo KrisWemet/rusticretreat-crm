@@ -188,3 +188,13 @@ test("a couple's own existing booking does not block their proposal", async () =
   const r = await call('POST', `/api/proposals/${p.id}/send`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
 });
+
+test('a booking saved without a check-out date gets the one its package implies', async () => {
+  // 2031-09-05 is a Friday; 2031-09-24 is a Wednesday (dates no other test uses).
+  const w = await call('POST', '/api/bookings', { couple_id: couple(), event_date: '2031-09-05', package_name: '3-Day Weekend', guest_count: 60 });
+  assert.equal(w.status, 201, JSON.stringify(w.body));
+  assert.equal(db.prepare('SELECT end_date FROM bookings WHERE id = ?').get(w.body.id).end_date, '2031-09-07', 'Friday to Sunday');
+  const x = await call('POST', '/api/bookings', { couple_id: couple(), event_date: '2031-09-24', package_name: '5-Day Experience', guest_count: 60 });
+  assert.equal(x.status, 201, JSON.stringify(x.body));
+  assert.equal(db.prepare('SELECT end_date FROM bookings WHERE id = ?').get(x.body.id).end_date, '2031-09-28', 'Wednesday to Sunday');
+});
