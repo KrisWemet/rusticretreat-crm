@@ -185,3 +185,13 @@ test('booking-request bots and bad input are handled like the contact form', asy
   assert.equal((await sendBooking({ ...booking, client2Name: '' })).status, 400);
   assert.equal((await sendBooking({ ...booking, email: 'nope' })).status, 400);
 });
+
+test('an archived couple who writes in again is back in the client list', async () => {
+  const id = db.prepare("INSERT INTO couples (partner1_name, partner2_name, email, status, archived_at) VALUES ('Ar', 'Ch', 'archived@test.invalid', 'inquiry', datetime('now'))").run().lastInsertRowid;
+  assert.equal((await send({ ...form, email: 'archived@test.invalid' })).status, 201);
+  assert.equal(db.prepare('SELECT archived_at FROM couples WHERE id = ?').get(id).archived_at, null, 'contact form restores them');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM couples WHERE email = 'archived@test.invalid'").get().n, 1, 'no duplicate');
+  db.prepare("UPDATE couples SET archived_at = datetime('now') WHERE id = ?").run(id);
+  assert.equal((await sendBooking({ ...booking, email: 'archived@test.invalid' })).status, 201);
+  assert.equal(db.prepare('SELECT archived_at FROM couples WHERE id = ?').get(id).archived_at, null, 'booking request restores them');
+});
