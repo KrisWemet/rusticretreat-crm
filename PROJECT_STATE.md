@@ -40,8 +40,10 @@ Working and verified end to end on the live deploy:
 
 Not done / deliberately off:
 
-- **Couple portal is disabled** (`ENABLE_COUPLE_PORTAL` unset). The owner wants
-  the venue side solid first. Signing does not create portal logins.
+- **Couple portal is ON in production** since 28 Nov 2026 (`ENABLE_COUPLE_PORTAL=1`,
+  set at the owner's request). Couples who sign from now on get a setup link in
+  the welcome email; already-booked couples get one when staff click Send portal
+  link. Unset the variable to close it for everyone at once.
 - **Demo couples are removed from the live database** by the one-time
   `remove-demo-couples-2026-09` migration in `db.js` (production only, matched
   by seeded email *and* names, so real records are untouched). Do **not** run
@@ -768,7 +770,7 @@ Variables currently set (verified 2026-08-20):
 | `SMTP_FROM` | `Rustic Retreat <noreply@rusticretreatalberta.ca>` |
 | `ADMIN_EMAIL` | `ouimettest@gmail.com` |
 | `ADMIN_BOOTSTRAP_PASSWORD` | **empty on purpose** — see below |
-| `ENABLE_COUPLE_PORTAL` | unset, portal off |
+| `ENABLE_COUPLE_PORTAL` | `1`, portal on (since 28 Nov 2026, owner's request) |
 | `JWT_SECRET` | not set; the secret persists on the volume instead |
 
 `ADMIN_BOOTSTRAP_PASSWORD` resets the admin password on *every* boot while it

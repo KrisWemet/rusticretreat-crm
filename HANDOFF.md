@@ -414,10 +414,10 @@ Item 7. The owner asked to build it now.
 - **Our Weekend** (new portal page, owner's request): the whole stay on one page. Check-in and check-out, nights, package, guests (the booking estimate until the Final Details Form is in, then the final counts), ceremony and reception spots, each day at a glance, vendors with arrival times, extras ordered. Printable.
 - **The weekend schedule is the couple's to edit** (owner's request): it is the same run of show staff see. Couples add, move and remove items; staff see changes at once, marked **Added by couple**, and each change is listed in History on the Overview tab. Staff tick **Lock** on items couples must not move (check-in, quiet hours, check-out); couples see those with a lock and "Set by Rustic Retreat". Templates leave out couples' own items, and Replace keeps them.
 - **Our plans and notes:** a space on Our Weekend where couples write their plans in detail. Staff read and edit the same notes on the Event plan tab, and they print on the event order. If both sides save over each other, the second save is refused and shows the other version, so nothing is lost.
-- **Switch:** the portal is off until `ENABLE_COUPLE_PORTAL=1` is set in Railway. Turning it off again closes it for everyone at once.
+- **Switch:** `ENABLE_COUPLE_PORTAL=1` is set in Railway (switched on 28 Nov 2026 at the owner's request). Unsetting it closes the portal for everyone at once.
 - Signing no longer shows a generated password on screen.
 
-**Owner to-do:** decide when to switch it on, then send portal links to booked couples from their pages.
+**Owner to-do:** the portal is on. Once each booked couple's past payments are recorded, send their portal link from their page (Overview → Wedding portal). The printed Getting Started guide (section 5) and Shannon's checklist cover it.
 
 ### End-to-end test of the whole couple journey (28 Nov 2026)
 
