@@ -202,3 +202,24 @@ test('a contract made straight after the questionnaire fills in from it (no prop
   const task = db.prepare("SELECT * FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract'").get(id);
   assert.match(task.description, /Contracts → New Contract/);
 });
+
+test('the contract payment schedule gives real due dates from check-in', () => {
+  const t = require('../services/contractTemplate');
+  const p = t.getPacket('rental-2028');
+  const rows = t.paymentSchedule(p, { total_package_fee: '7875', damage_deposit: '1000', setup_date: '2028-08-11', agreement_date: '2026-11-28' });
+  assert.deepEqual(rows.map(r => r.due), [
+    'Due upon signing to secure dates',
+    'February 13, 2028 (180 days before check-in)',
+    'May 13, 2028 (90 days before check-in)',
+    'August 4, 2028 (7 days before check-in)',
+    'Due at check-in, August 11, 2028',
+  ]);
+  // Same dates the invoices are made with.
+  const inv = require('../services/paymentSchedule').buildPaymentSchedule({ total: 7875, checkIn: '2028-08-11', depositDue: '2026-11-28' });
+  assert.deepEqual(inv.slice(1).map(i => i.due_date), ['2028-02-13', '2028-05-13']);
+  // A late booking: a deadline already past is due upon signing.
+  const late = t.paymentSchedule(p, { total_package_fee: '7875', setup_date: '2027-03-05', agreement_date: '2026-11-28' });
+  assert.equal(late[1].due, 'Due upon signing (180 days before check-in has passed)');
+  // No check-in yet: the agreement's own wording.
+  assert.equal(t.paymentSchedule(p, { total_package_fee: '7875' })[1].due, '180 days before check-in');
+});

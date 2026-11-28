@@ -220,6 +220,28 @@ function missingInitials(contractId, signerId, packet) {
 // The payment schedule is computed, never stored: the percentages live in the
 // template and the amounts fall out of total_package_fee. Storing the amounts too
 // would let them drift out of step with the fee if it were ever corrected.
+// The schedule's due column gives real dates (owner, Nov 2026): "180 days
+// before check-in" becomes "February 14, 2027 (180 days before check-in)",
+// counted from the agreement's check-in (setup) date. A deadline already past
+// on the agreement date is due upon signing, exactly as the invoices are made
+// (services/paymentSchedule.js), so the contract and the invoices agree.
+// Mirrored for the live Prepare screen in client/src/utils/contractDue.js.
+const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+function datedDue(text, values) {
+  const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  const checkIn = values.setup_date;
+  if (!isDay(checkIn)) return text;
+  const before = String(text).match(/^(\d+)\s+days before check-in$/i);
+  if (before) {
+    const d = new Date(Date.parse(`${checkIn}T00:00:00Z`) - Number(before[1]) * 86400000).toISOString().slice(0, 10);
+    const signed = isDay(values.agreement_date) ? values.agreement_date : null;
+    if (signed && d <= signed) return `Due upon signing (${text} has passed)`;
+    return `${longDate(d)} (${text})`;
+  }
+  if (/^due at check-in$/i.test(String(text))) return `Due at check-in, ${longDate(checkIn)}`;
+  return text;
+}
+
 function paymentSchedule(packet, values) {
   const doc = packet.documents.find(d => d.paymentSchedule);
   if (!doc) return [];
@@ -230,7 +252,8 @@ function paymentSchedule(packet, values) {
     else if (row.flat) amount = parseFloat(String(values[row.flat] || '').replace(/[^0-9.]/g, '')) || 0;
     return {
       label: row.label,
-      due: row.due,
+      due: datedDue(row.due, values),
+      due_text: row.due,
       tbd: !!row.tbd,
       pct: row.pct ?? null,
       amount: row.tbd ? null : amount,

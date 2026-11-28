@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import Modal from './ui/Modal'
 import ContractDocument from './ContractDocument'
+import { datedDue } from '../utils/contractDue'
 import toast from 'react-hot-toast'
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/24/solid'
 
@@ -160,11 +161,12 @@ export default function PrepareContractModal({ contract, onClose, onSaved, onSig
     const total = num(values.total_package_fee)
     return rows.map(r => ({
       ...r,
+      due: datedDue(r.due_text ?? r.due, values),
       amount: r.tbd ? null
             : r.pct != null ? total * (r.pct / 100)
             : num(values.damage_deposit),
     }))
-  }, [data?.payment_schedule, values.total_package_fee, values.damage_deposit])
+  }, [data?.payment_schedule, values.total_package_fee, values.damage_deposit, values.setup_date, values.agreement_date])
 
   const jumpTo = (key) => {
     const el = document.getElementById(`f-${key}`)
