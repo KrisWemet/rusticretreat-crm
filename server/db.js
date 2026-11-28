@@ -1522,6 +1522,8 @@ db.exec(`
 for (const sql of [
   'ALTER TABLE timeline_events ADD COLUMN added_by TEXT',
   'ALTER TABLE timeline_events ADD COLUMN locked INTEGER DEFAULT 0',
+  // The guest count a couple gave when they enquired (it used to be dropped).
+  'ALTER TABLE couples ADD COLUMN guest_count INTEGER',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes TEXT',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes_updated_at DATETIME',
   'ALTER TABLE couples ADD COLUMN couple_plan_notes_updated_by TEXT',

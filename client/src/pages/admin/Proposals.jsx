@@ -127,6 +127,48 @@ export default function Proposals() {
   function addCustomItem() {
     setForm(f => ({ ...f, items: [...f.items, { label: '', description: '', quantity: 1, unit_price: 0, amount: 0, kind: 'custom' }] }))
   }
+  // Choosing the couple fills in what the CRM already knows about them: their
+  // booking if they have one, otherwise the wedding date and guest count from
+  // their record (a Saturday wedding checks in the Friday before). Only empty
+  // boxes are filled, so nothing staff typed is replaced.
+  async function pickCouple(id) {
+    setForm(f => ({ ...f, couple_id: id }))
+    const c = couples.find(x => String(x.id) === String(id))
+    if (!c) return
+    let b = null
+    try {
+      const { data } = await api.get(`/api/bookings/couple/${id}`)
+      b = [...data].sort((x, y) => (y.event_date || '').localeCompare(x.event_date || ''))[0] || null
+    } catch { /* no booking: use the couple's record */ }
+    const friday = (d) => {
+      if (!d) return ''
+      const t = new Date(`${d}T00:00:00Z`)
+      if (t.getUTCDay() !== 6) return d
+      t.setUTCDate(t.getUTCDate() - 1)
+      return t.toISOString().slice(0, 10)
+    }
+    setForm(f => {
+      if (String(f.couple_id) !== String(id)) return f
+      let next = { ...f }
+      const names = `${c.partner1_name} & ${c.partner2_name}`
+      next.event_date = f.event_date || b?.event_date || friday(c.wedding_date)
+      next.end_date = f.end_date || b?.end_date || ''
+      next.guest_count = f.guest_count || b?.guest_count || c.guest_count || ''
+      if (!f.title) {
+        const when = c.wedding_date || next.event_date
+        next.title = when ? `${names}: ${new Date(`${when}T00:00:00Z`).toLocaleDateString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' })} wedding` : `${names} proposal`
+      }
+      const pkgName = b?.package_name || c.venue_package
+      const pkg = pkgName && packages.find(p => p.name === pkgName && p.is_active)
+      if (pkg && !f.items.some(i => i.kind === 'package')) {
+        const price = packagePriceFor(pkg, next.event_date)
+        next.package_name = pkg.name
+        next.items = [{ label: pkg.name, description: pkg.description || '', quantity: 1, unit_price: price, amount: price, kind: 'package' }, ...f.items]
+      }
+      return withCheckOut(f, next)
+    })
+  }
+
   function addPackage(pkg) {
     // Priced for the wedding's year: set the check-in date first.
     setForm(f => {
@@ -303,7 +345,7 @@ export default function Proposals() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="proposal-couple-1" className="label">Couple</label>
-                  <select id="proposal-couple-1" name="proposal-couple-1" className="input-field" value={form.couple_id} onChange={e => setForm(f => ({ ...f, couple_id: e.target.value }))}>
+                  <select id="proposal-couple-1" name="proposal-couple-1" className="input-field" value={form.couple_id} onChange={e => pickCouple(e.target.value)}>
                     <option value="">Select couple…</option>
                     {couples.map(c => <option key={c.id} value={c.id}>{c.partner1_name} & {c.partner2_name}</option>)}
                   </select>
