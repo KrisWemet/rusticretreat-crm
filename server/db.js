@@ -611,6 +611,13 @@ for (const col of [
   'ALTER TABLE form_assignments ADD COLUMN updated_at DATETIME',
   'ALTER TABLE forms ADD COLUMN system_key TEXT',
   'ALTER TABLE form_fields ADD COLUMN field_key TEXT',
+  // A heading, intro and help line shown with a question (the booking
+  // questionnaire's sections), and the form's closing words and version.
+  'ALTER TABLE form_fields ADD COLUMN section_title TEXT',
+  'ALTER TABLE form_fields ADD COLUMN section_intro TEXT',
+  'ALTER TABLE form_fields ADD COLUMN help_text TEXT',
+  'ALTER TABLE forms ADD COLUMN closing_text TEXT',
+  'ALTER TABLE forms ADD COLUMN system_version INTEGER DEFAULT 0',
 ]) { try { db.exec(col); } catch (_) {} }
 db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_form_assignments_token ON form_assignments(access_token) WHERE access_token IS NOT NULL;
