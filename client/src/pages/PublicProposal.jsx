@@ -70,12 +70,15 @@ export default function PublicProposal() {
         <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-100 p-10 text-center">
           <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-5"><CheckCircleIcon className="w-9 h-9 text-emerald-600" /></div>
           <h2 className="text-2xl font-bold text-slate-900 mb-2">You're Booked! 🎉</h2>
-          <p className="text-slate-500 mb-4">Thank you, {name}! We've received your acceptance and your weekend is reserved. We'll be in touch shortly with your deposit invoice and next steps.</p>
-          <p className="text-sm text-rose-700 bg-rose-50 rounded-xl p-3">
-            {proposal?.portal_enabled
-              ? 'Keep an eye on your inbox for your contract and wedding portal login.'
-              : 'Keep an eye on your inbox: your rental agreement will follow by email.'}
-          </p>
+          <p className="text-slate-500 mb-4">Thank you, {name}! We've received your acceptance and your weekend is reserved.</p>
+          <div className="text-sm text-rose-800 bg-rose-50 rounded-xl p-3 text-left">
+            <p className="font-semibold mb-1">What happens next</p>
+            <ol className="list-decimal pl-5 space-y-1">
+              <li>Rustic Retreat will email you the rental agreement to sign, each partner from their own email.</li>
+              <li>We'll send your deposit details so you can pay by e-Transfer.</li>
+              {proposal?.portal_enabled && <li>Once you've both signed, you'll get a link to set up your wedding planning portal.</li>}
+            </ol>
+          </div>
         </div>
       </div>
     )

@@ -639,16 +639,28 @@ async function sendProposal({ to, coupleNames, title, total, token }) {
 }
 
 // ── Proposal accepted — admin notification ───────────────────────────────────
-async function sendProposalAcceptedAdmin({ coupleNames, title, total, acceptedName }) {
+// The email tells staff what to do next: the couple was told the agreement
+// and the deposit details are on their way.
+async function sendProposalAcceptedAdmin({ coupleNames, title, total, acceptedName, coupleId }) {
   if (!ADMIN_EMAIL) return { delivered: false, error: 'No ADMIN_EMAIL set' };
+  const page = coupleId ? `${BASE_URL}/clients/${coupleId}` : `${BASE_URL}/clients`;
+  const steps = [
+    'Contracts → New Contract → Event Venue Rental Agreement for this couple. The dates, package and price fill in from the booking.',
+    'Prepare: add the event type and the setup and teardown times, check everything, then Sign & Lock. Partner 1 is emailed their signing link, then partner 2.',
+    'Payments: next to the Booking Deposit, click Pay link and send it to the couple, or email them the e-Transfer details.',
+    'When the e-Transfer arrives, Record payment on that invoice. The couple gets a receipt.',
+  ];
   return send({
     kind: 'proposal-accepted',
     to: ADMIN_EMAIL,
     subject: `🎉 Proposal accepted — ${coupleNames}`,
-    text: `${acceptedName} accepted "${title}" for ${coupleNames}.\n\nTotal: $${money(total)} CAD\n\nA booking and deposit invoice have been created automatically.`,
+    text: `${acceptedName} accepted "${title}" for ${coupleNames}.\n\nTotal: $${money(total)} CAD\n\nA booking and the payment schedule (deposit, second payment, balance) have been created. The couple was told the agreement and deposit details are on their way.\n\nNext steps:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nOpen the couple: ${page}`,
     html: `<p><strong>${esc(acceptedName)}</strong> accepted <strong>"${esc(title)}"</strong> for ${esc(coupleNames)}! 🎉</p>
 <p>Total: <strong>$${money(total)} CAD</strong></p>
-<p>A booking and deposit invoice have been created automatically.</p>`,
+<p>A booking and the payment schedule (deposit, second payment, balance) have been created. The couple was told the agreement and deposit details are on their way.</p>
+<p style="margin:14px 0 4px"><strong>Next steps</strong></p>
+<ol style="margin:0;padding-left:20px">${steps.map(s => `<li style="margin:4px 0">${esc(s)}</li>`).join('')}</ol>
+<p style="margin-top:14px"><a href="${esc(page)}" style="color:#e11d48">Open ${esc(coupleNames)} in the CRM →</a></p>`,
   });
 }
 
