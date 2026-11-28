@@ -26,13 +26,13 @@ const PACKETS = {
   'rental-2027': {
     key: 'rental-2027',
     season: 2027,
-    title: 'Event Venue Rental Agreement & Schedule A — 2027',
+    title: 'Wedding Contract & Schedule A — 2027',
     documents: ['rental-agreement-2027', 'schedule-a-2027'],
   },
   'rental-2028': {
     key: 'rental-2028',
     season: 2028,
-    title: 'Event Venue Rental Agreement & Schedule A — 2028',
+    title: 'Wedding Contract & Schedule A — 2028',
     documents: ['rental-agreement-2028', 'schedule-a-2027'],
   },
 };
