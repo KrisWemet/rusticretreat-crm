@@ -47,7 +47,9 @@ see and can change these when signing). The questionnaire's choice wording
 differs from the agreement's; the mapping is in that file. When the last
 partner signs, a couple with no booking or invoices gets a booking and the
 standard payment schedule (`routes/contracts.js`). Proposals still work for
-anyone who wants them. On the questionnaire, check-in + package fills
+anyone who wants them. The agreement's setup/teardown times start at the
+standard 8:00 AM / 8:00 PM (owner: how couples use their window is up to
+them). On the questionnaire, check-in + package fills
 check-out (`FormFields.jsx`, `utils/packageDates.js`). When a couple submits
 it on their private link, `applyBookingQuestionnaire` (services/websiteEnquiry.js)
 fills their record: before they are booked their answers replace the date,

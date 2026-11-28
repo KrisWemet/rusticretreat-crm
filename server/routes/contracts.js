@@ -291,6 +291,11 @@ router.post('/', authenticateToken, (req, res) => {
           // Check-in and check-out: the booking's, else the stay they asked for.
           setup_date:    booking?.event_date || couple.checkin_date,
           teardown_date: booking?.end_date || couple.checkout_date,
+          // The venue's standard check-in and check-out times (as the booking
+          // questionnaire tells couples). How they use their time within that
+          // window is up to them; staff can change these for a one-off.
+          setup_time:    '08:00',
+          teardown_time: '20:00',
           package:       option,
           total_package_fee: fee != null ? fee.toFixed(2) : null,
           // Last, so a questionnaire answer is not blanked by an empty column.

@@ -338,9 +338,9 @@ test('a new venue agreement starts with the booking\'s dates, package and fee fi
   assert.equal(v.client2_email, p2);
   const row = db.prepare('SELECT wedding_date, package_name, total_price FROM contracts WHERE id = ?').get(c.body.id);
   assert.deepEqual({ ...row }, { wedding_date: '2028-10-07', package_name: '3-Day Weekend', total_price: 7875 });
-  // Left for staff: the event type and the two times.
+  // Left for staff: the event type (the times start at the standard 8:00 AM to 8:00 PM).
   const missing = (await call('GET', `/api/contracts/${c.body.id}/template`)).body.missing_venue.map(m => m.key);
-  assert.deepEqual(missing.sort(), ['event_type', 'setup_time', 'teardown_time']);
+  assert.deepEqual(missing.sort(), ['event_type']);
 });
 
 test('the wrong year\'s agreement is refused using the couple\'s own wedding date', async () => {

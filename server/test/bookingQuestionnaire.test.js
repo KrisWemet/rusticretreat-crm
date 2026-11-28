@@ -181,6 +181,10 @@ test('a contract made straight after the questionnaire fills in from it (no prop
   assert.equal(v.event_date, '2027-08-14');
   assert.equal(v.setup_date, '2027-08-13', 'check-in from the questionnaire, with no booking yet');
   assert.equal(v.teardown_date, '2027-08-15');
+  assert.equal(v.setup_time, '08:00', 'standard check-in time');
+  assert.equal(v.teardown_time, '20:00', 'standard check-out time');
+  const { missingRequired, getPacket } = require('../services/contractTemplate');
+  assert.deepEqual(missingRequired(getPacket('rental-2027'), v, 'venue').map(f => f.key), [], 'nothing left for the venue to fill in');
   assert.ok(v.package && v.total_package_fee, 'package and its fee');
   assert.equal(v.client2_phone, '780-555-0301');
   assert.equal(v.client2_email, 'jude@test.invalid');
