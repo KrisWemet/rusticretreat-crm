@@ -74,7 +74,7 @@ export default function PortalDashboard() {
   ]
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl">
       {/* Countdown banner */}
       {daysUntil !== null && (
         <div className="rounded-2xl overflow-hidden" style={{ background: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)' }}>
@@ -120,7 +120,7 @@ export default function PortalDashboard() {
                     <div className="text-sm font-medium text-slate-800">{st.title}</div>
                     {(st.due || st.detail) && <div className={`text-xs ${st.overdue ? 'text-red-600 font-medium' : 'text-slate-500'}`}>{st.detail || ''}{st.due ? `${st.overdue ? 'Overdue: was due' : 'Due'} ${format(parseISO(st.due), 'MMMM d, yyyy')}` : ''}</div>}
                   </div>
-                  {st.url && <a href={st.url} className="text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 px-3 py-1.5 rounded-lg">{st.kind === 'payment' ? 'Pay' : st.kind === 'contract' ? 'Sign' : 'Open'}</a>}
+                  {st.url && <a href={st.url} className="text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 px-4 py-2.5 sm:px-3 sm:py-1.5 rounded-lg">{st.kind === 'payment' ? 'Pay' : st.kind === 'contract' ? 'Sign' : 'Open'}</a>}
                 </li>
               ))}
             </ul>
@@ -168,7 +168,7 @@ export default function PortalDashboard() {
         <div className="card">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-50">
             <h3 className="text-sm font-semibold text-slate-800">Upcoming To-Dos</h3>
-            <Link to="/portal/checklist" className="text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1">
+            <Link to="/portal/checklist" className="text-sm sm:text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1 py-2 -my-2 px-2 -mx-2">
               View all <ChevronRightIcon className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -197,7 +197,7 @@ export default function PortalDashboard() {
           <div className="card">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-50">
               <h3 className="text-sm font-semibold text-slate-800">Event Details</h3>
-              <Link to="/portal/timeline" className="text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1">
+              <Link to="/portal/timeline" className="text-sm sm:text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1 py-2 -my-2 px-2 -mx-2">
                 Timeline <ChevronRightIcon className="w-3.5 h-3.5" />
               </Link>
             </div>

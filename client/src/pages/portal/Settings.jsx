@@ -35,7 +35,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-2xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-2xl">
       <div>
         <h1 className="page-title">Account Settings</h1>
         <p className="page-subtitle">Manage your portal account</p>

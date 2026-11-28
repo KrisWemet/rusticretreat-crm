@@ -50,7 +50,7 @@ export default function Documents() {
   const pendingContracts = contracts.filter(c => c.status === 'sent')
 
   return (
-    <div className="p-6 space-y-5 max-w-4xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-title">Documents & Contracts</h1>
@@ -88,7 +88,7 @@ export default function Documents() {
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`px-4 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === key ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`px-4 py-2.5 sm:py-1.5 rounded-md text-sm sm:text-xs font-medium transition-colors ${tab === key ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-700'}`}
           >
             {label}
           </button>
