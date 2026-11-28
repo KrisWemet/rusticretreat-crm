@@ -198,3 +198,17 @@ test('a booking saved without a check-out date gets the one its package implies'
   assert.equal(x.status, 201, JSON.stringify(x.body));
   assert.equal(db.prepare('SELECT end_date FROM bookings WHERE id = ?').get(x.body.id).end_date, '2031-09-28', 'Wednesday to Sunday');
 });
+
+test('a booking fills the couple record; edits follow; typed values are kept', async () => {
+  const id = couple('lead');
+  // 2031-10-03 is a Friday.
+  const r = await call('POST', '/api/bookings', { couple_id: id, event_date: '2031-10-03', package_name: '3-Day Weekend', guest_count: 64 });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  let c = db.prepare('SELECT wedding_date, venue_package, guest_count, status, pipeline_stage FROM couples WHERE id = ?').get(id);
+  assert.deepEqual({ ...c }, { wedding_date: '2031-10-04', venue_package: '3-Day Weekend', guest_count: 64, status: 'booked', pipeline_stage: 'booked' });
+  // Moving the booking moves the date it filled in; a guest count staff typed stays.
+  db.prepare('UPDATE couples SET guest_count = 90 WHERE id = ?').run(id);
+  await call('PUT', `/api/bookings/${r.body.id}`, { event_date: '2031-10-10', end_date: '2031-10-12', guest_count: 70 });
+  c = db.prepare('SELECT wedding_date, guest_count FROM couples WHERE id = ?').get(id);
+  assert.deepEqual({ ...c }, { wedding_date: '2031-10-11', guest_count: 90 });
+});

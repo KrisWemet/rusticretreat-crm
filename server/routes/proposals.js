@@ -368,6 +368,7 @@ router.post('/public/:token/accept', publicActionLimit, (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
     `).run(proposal.couple_id, proposal.event_date, proposal.end_date, proposal.package_name,
       proposal.guest_count, proposal.total, addOnLabels || null);
+    require('../services/bookingSync').syncCoupleFromBooking(db.prepare('SELECT * FROM bookings WHERE id = ?').get(booking.lastInsertRowid));
 
     // Deposit, 2nd payment and balance, on the dates the signed agreement uses.
     const insertInvoice = db.prepare(`

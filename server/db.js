@@ -1583,6 +1583,24 @@ runOnce('day-of-coordination-from-price-v1', () => {
   db.prepare("UPDATE addons SET price_from = 1 WHERE LOWER(name) LIKE '%coordinat%'").run();
 });
 
+// Couples whose details were only ever entered on their booking get them on
+// their own record too (wedding date, package, guest count). Only empty
+// fields are filled.
+runOnce('couple-details-from-bookings-v1', () => {
+  const { weddingDayOf } = require('./services/bookingSync');
+  const latest = db.prepare('SELECT * FROM bookings WHERE couple_id = ? ORDER BY event_date DESC, id DESC');
+  const set = db.prepare(`UPDATE couples SET wedding_date = COALESCE(wedding_date, ?), venue_package = COALESCE(venue_package, ?),
+    guest_count = COALESCE(guest_count, ?) WHERE id = ?`);
+  let n = 0;
+  for (const c of db.prepare("SELECT id FROM couples WHERE wedding_date IS NULL OR venue_package IS NULL OR venue_package = '' OR guest_count IS NULL").all()) {
+    const b = latest.get(c.id);
+    if (!b) continue;
+    set.run(weddingDayOf(b), b.package_name || null, b.guest_count || null, c.id);
+    n++;
+  }
+  console.log(`[migrate] couple details filled from bookings: ${n}`);
+});
+
 runOnce('seed-email-templates-v1', () => {
   const add = db.prepare('INSERT INTO email_templates (name, subject, body) VALUES (?, ?, ?)');
   [

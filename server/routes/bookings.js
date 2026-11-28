@@ -79,6 +79,8 @@ router.post('/', authenticateToken, (req, res) => {
   }
 
   const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(result.lastInsertRowid);
+  // The couple's record picks up the booking's date, package and guests.
+  require('../services/bookingSync').syncCoupleFromBooking(booking);
   // Staff checklist set to apply on booking, if any. Never throws.
   require('../services/taskTemplates').autoApply(booking.couple_id, 'on_booking');
   res.status(201).json(booking);
@@ -146,6 +148,7 @@ router.put('/:id', authenticateToken, (req, res) => {
   }
 
   const updated = db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id);
+  require('../services/bookingSync').syncCoupleFromBooking(updated, booking, { markBooked: false });
   res.json(updated);
 });
 
