@@ -1449,6 +1449,23 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice ON invoice_items(invoice_id);
 `);
 
+// Two kinds of add-on price the plain "price before GST" rule doesn't cover
+// (Nov 2026, the owner's fireworks):
+//  - price_includes_gst: the price is the final price, GST included. A $250
+//    service charge is billed as $238.10 + $11.90 GST, exactly $250.00.
+//  - plus_budget: the couple also gives a budget (the fireworks themselves),
+//    billed as its own line with no GST added, because the supplier's GST is
+//    already inside it. invoice_items.gst_free marks that line.
+//  - price_from: a starting price ("from $600"). Staff type the price agreed
+//    with the couple when they bill it, so it is never on the Final Details
+//    Form, where a couple would be charged the starting price.
+for (const sql of [
+  'ALTER TABLE addons ADD COLUMN price_from INTEGER DEFAULT 0',
+  'ALTER TABLE addons ADD COLUMN plus_budget INTEGER DEFAULT 0',
+  'ALTER TABLE addons ADD COLUMN price_includes_gst INTEGER DEFAULT 0',
+  'ALTER TABLE invoice_items ADD COLUMN gst_free INTEGER DEFAULT 0',
+]) { try { db.exec(sql); } catch (_) { /* already there */ } }
+
 // The owner's extras that were missing (Nov 2026), added with placeholder
 // prices because the 2027 prices are not decided. Skipped if one by that name
 // already exists, so nothing the owner made is touched.
@@ -1548,6 +1565,20 @@ runOnce('fix-signed-agreement-checkin-v1', () => {
   const pk2 = db.prepare(`UPDATE couples SET venue_package = ${name('venue_package')} WHERE venue_package LIKE '% · $%'`).run().changes;
   const pk3 = db.prepare(`UPDATE contracts SET package_name = ${name('package_name')} WHERE package_name LIKE '% · $%'`).run().changes;
   console.log(`[migrate] signed-agreement check-in: ${moved} booking(s) moved back to the setup date; package names cleaned: ${pk1 + pk2 + pk3}`);
+});
+
+// Fireworks: a $250 service charge, GST included, plus the couple's own
+// fireworks budget (the owner, Nov 2026). The price itself is left as it is.
+runOnce('fireworks-service-plus-budget-v1', () => {
+  db.prepare(`UPDATE addons SET plus_budget = 1, price_includes_gst = 1,
+      unit_label = COALESCE(unit_label, 'service charge incl. GST, plus your budget')
+    WHERE LOWER(name) LIKE '%firework%'`).run();
+});
+
+// Day-of Coordination starts at $600 and is priced with each couple (the
+// owner, Nov 2026).
+runOnce('day-of-coordination-from-price-v1', () => {
+  db.prepare("UPDATE addons SET price_from = 1 WHERE LOWER(name) LIKE '%coordinat%'").run();
 });
 
 runOnce('seed-email-templates-v1', () => {

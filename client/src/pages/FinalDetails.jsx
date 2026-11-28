@@ -76,7 +76,7 @@ export default function FinalDetails() {
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
           {[['Guests', v.guests], ['Overnight campers', v.campers], ['Tents', v.tents], ['RVs', `${v.rvs}${v.rv_over_30ft ? ' (one or more over 30 ft)' : ''}`],
-            ...extras.map(e => [e.name, e.quantity])].map(([k, val]) => (
+            ...extras.map(e => [e.name, e.plus_budget ? `Yes, budget $${Number(e.budget || 0).toLocaleString('en-CA')}` : e.quantity])].map(([k, val]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><dt className="text-slate-500">{k}</dt><dd className="font-medium text-slate-800">{val}</dd></div>
           ))}
         </dl>

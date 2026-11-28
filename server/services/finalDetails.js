@@ -82,9 +82,11 @@ const deadlineFor = (checkIn, rates = getRates()) => (checkIn ? addDays(checkIn,
 // the owner sets it.
 function offeredExtras(checkIn = null) {
   const { priceFor } = require('./packagePricing');
-  return db.prepare(`SELECT id, name, description, price, unit, unit_label, season_prices FROM addons
-    WHERE is_active = 1 AND COALESCE(on_final_form, 1) = 1 AND COALESCE(price_placeholder, 0) = 0 ORDER BY name COLLATE NOCASE`).all()
-    .map(({ season_prices, ...a }) => ({ ...a, price: round2(priceFor({ price: a.price, season_prices }, checkIn)) }));
+  return db.prepare(`SELECT id, name, description, price, unit, unit_label, season_prices, plus_budget, price_includes_gst FROM addons
+    WHERE is_active = 1 AND COALESCE(on_final_form, 1) = 1 AND COALESCE(price_placeholder, 0) = 0
+      AND COALESCE(price_from, 0) = 0 ORDER BY name COLLATE NOCASE`).all()
+    .map(({ season_prices, ...a }) => ({ ...a, plus_budget: !!a.plus_budget, price_includes_gst: !!a.price_includes_gst,
+      price: round2(priceFor({ price: a.price, season_prices }, checkIn)) }));
 }
 
 const COUNT_FIELDS = ['guests', 'campers', 'tents', 'rvs'];
@@ -113,7 +115,18 @@ function cleanInput(body = {}, { coupleId = null, offered = offeredExtras(couple
     const q = Number(e.quantity);
     if (!a || !Number.isInteger(q) || q <= 0) continue;
     if (q > 1000) { errors.push(`${a.name}: at most 1,000`); continue; }
-    value.extras.push({ addon_id: a.id, name: a.name, unit: a.unit, unit_label: a.unit_label || null, unit_price: Number(a.price), quantity: q });
+    const item = { addon_id: a.id, name: a.name, unit: a.unit, unit_label: a.unit_label || null, unit_price: Number(a.price), quantity: q };
+    if (a.price_includes_gst) item.price_includes_gst = true;
+    if (a.plus_budget) {
+      // One display, with the couple's budget for the fireworks.
+      item.quantity = 1;
+      item.plus_budget = true;
+      const b = e.budget === '' || e.budget == null ? null : Number(e.budget);
+      if (b != null && !(b > 0 && b <= 100000)) { errors.push(`${a.name}: enter your budget as an amount in dollars`); continue; }
+      if (b == null && require) errors.push(`${a.name}: enter your budget for the fireworks`);
+      item.budget = b == null ? null : round2(b);
+    }
+    value.extras.push(item);
   }
   return { value, errors };
 }
@@ -146,11 +159,22 @@ function compute(v, { rates = getRates(), nights } = {}) {
   }
   if (c > rates.included_campers) notes.push(`${c} overnight campers is more than the ${rates.included_campers} included; there is no per-person fee, but tents and RVs are charged as above.`);
   if (v.rv_over_30ft) notes.push('RVs over 30 feet must use the alternate exit route (Schedule A, Sections 3 and 4).');
+  const { addonLines } = require('./extras');
   for (const e of v.extras || []) {
+    if (e.plus_budget || e.price_includes_gst) {
+      for (const l of addonLines({ id: e.addon_id, name: e.name, unit_label: e.unit_label, plus_budget: e.plus_budget, price_includes_gst: e.price_includes_gst },
+        { quantity: e.quantity, unitPrice: e.unit_price, budget: e.budget, gstRate: rates.gst_rate })) {
+        lines.push({ label: l.label, amount: l.amount, ...(l.gst_inside != null ? { gst_inside: l.gst_inside } : {}), ...(l.gst_free ? { gst_free: true } : {}) });
+      }
+      continue;
+    }
     lines.push({ label: `${e.name} × ${e.quantity}`, amount: round2(e.unit_price * e.quantity) });
   }
+  // GST on the ordinary lines, plus the GST inside a GST-included price; none
+  // on a budget passed on to a supplier.
   const subtotal = round2(lines.reduce((s, l) => s + l.amount, 0));
-  const gst = round2(subtotal * rates.gst_rate / 100);
+  const taxable = round2(lines.filter(l => !l.gst_free && l.gst_inside == null).reduce((s, l) => s + l.amount, 0));
+  const gst = round2(round2(taxable * rates.gst_rate / 100) + lines.reduce((s, l) => s + (l.gst_inside || 0), 0));
   return {
     lines, subtotal, gst, gst_rate: rates.gst_rate, total: round2(subtotal + gst), nights: n,
     allowance: { guests: rates.included_guests, campers: rates.included_campers, tents: rates.included_tents,

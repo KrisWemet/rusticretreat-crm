@@ -148,7 +148,7 @@ router.post('/couple/:coupleId/approve', authenticateToken, (req, res) => {
       // One invoice line per overage or extra, then GST, so the couple sees
       // exactly what they are paying for.
       const lines = [
-        ...q.lines.map(l => ({ label: l.label, quantity: 1, unit_price: l.amount, amount: l.amount })),
+        ...q.lines.map(l => ({ label: l.label, quantity: 1, unit_price: l.amount, amount: l.amount, gst_free: l.gst_free ? 1 : 0 })),
         ...(q.gst > 0 ? [{ label: `GST ${q.gst_rate}%`, quantity: 1, unit_price: q.gst, amount: q.gst, kind: 'gst' }] : []),
       ];
       invoiceId = extras.createItemisedInvoice({ coupleId: c.id, bookingId: booking?.id || null, description: 'Final Details overages (Section 2.3)',
@@ -197,9 +197,9 @@ function publicView(rec) {
     rates: { included_guests: r.included_guests, guest_fee: r.guest_fee, max_guests: r.max_guests, included_campers: r.included_campers,
       included_tents: r.included_tents, tent_fee_per_night: r.tent_fee_per_night, included_rvs: r.included_rvs,
       rv_fee_per_night: r.rv_fee_per_night, max_rvs: r.max_rvs, tents_per_extra_rv: r.tents_per_extra_rv, gst_rate: r.gst_rate },
-    offered: v.offered.map(a => ({ id: a.id, name: a.name, description: a.description, price: a.price, unit: a.unit, unit_label: a.unit_label || null })),
+    offered: v.offered.map(a => ({ id: a.id, name: a.name, description: a.description, price: a.price, unit: a.unit, unit_label: a.unit_label || null, plus_budget: !!a.plus_budget, price_includes_gst: !!a.price_includes_gst })),
     values: { guests: rec.guests, campers: rec.campers, tents: rec.tents, rvs: rec.rvs, rv_over_30ft: rec.rv_over_30ft, notes: rec.notes,
-      extras: rec.extras.map(e => ({ addon_id: e.addon_id, quantity: e.quantity, name: e.name })) },
+      extras: rec.extras.map(e => ({ addon_id: e.addon_id, quantity: e.quantity, name: e.name, ...(e.plus_budget ? { plus_budget: true, budget: e.budget } : {}) })) },
     quote: v.quote,
     submitted: rec.submitted_at ? { at: rec.submitted_at, name: rec.submitted_name } : null,
   };

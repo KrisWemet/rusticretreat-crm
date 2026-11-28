@@ -25,6 +25,16 @@ function range(req) {
   return { from, to };
 }
 
+// The GST inside one paid invoice. An itemised invoice says so itself (its GST
+// line), which matters when part of it carries no GST, such as a fireworks
+// budget passed on to the supplier; any other invoice is GST-included, so the
+// GST is 5/105 of it.
+function gstInside(inv) {
+  const items = db.prepare('SELECT kind, amount FROM invoice_items WHERE invoice_id = ?').all(inv.id);
+  if (!items.length) return r2(inv.amount * GST_SHARE);
+  return r2(items.filter(i => i.kind === 'gst').reduce((t, i) => t + i.amount, 0));
+}
+
 // Money received in a date range, with the GST inside it, by month too.
 router.get('/payments', authenticateToken, (req, res) => {
   const { from, to } = range(req);
@@ -34,7 +44,7 @@ router.get('/payments', authenticateToken, (req, res) => {
     .filter(r => r.day && r.day >= from && r.day <= to)
     .sort((a, b) => a.day.localeCompare(b.day) || a.id - b.id)
     .map(r => ({ date: r.day, couple_id: r.couple_id, couple: names(r), description: r.description, method: r.payment_method || '',
-      reference: r.payment_reference || '', amount: r2(r.amount), gst: r2(r.amount * GST_SHARE) }));
+      reference: r.payment_reference || '', amount: r2(r.amount), gst: gstInside(r) }));
   const months = {};
   for (const r of rows) { const m = r.date.slice(0, 7); months[m] = months[m] || { month: m, amount: 0, gst: 0, count: 0 }; months[m].amount += r.amount; months[m].gst += r.gst; months[m].count++; }
   const total = r2(rows.reduce((s, r) => s + r.amount, 0));
@@ -42,7 +52,7 @@ router.get('/payments', authenticateToken, (req, res) => {
     return sendCsv(res, `payments-${from}-to-${to}.csv`, ['Date', 'Couple', 'Description', 'Method', 'Reference', 'Amount', 'GST included'],
       rows.map(r => [r.date, r.couple, r.description, r.method, r.reference, r.amount.toFixed(2), r.gst.toFixed(2)]));
   }
-  res.json({ from, to, rows, total, gst: r2(total * GST_SHARE), by_month: Object.values(months).map(m => ({ ...m, amount: r2(m.amount), gst: r2(m.gst) })) });
+  res.json({ from, to, rows, total, gst: r2(rows.reduce((t, r) => t + r.gst, 0)), by_month: Object.values(months).map(m => ({ ...m, amount: r2(m.amount), gst: r2(m.gst) })) });
 });
 
 // Payments received, laid out to import into QuickBooks Online as bank

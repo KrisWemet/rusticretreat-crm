@@ -506,6 +506,8 @@ export const pageGuides = [
       'Manage the Add-On Catalog: flat fee, per guest or per night, with what shows after the price (for example "per 20 lb tank").',
       'Give an add-on a different price for each wedding year, like a package.',
       'An add-on marked "Placeholder price" is not offered to couples and cannot be billed without typing the real price. Changing its price clears the mark.',
+      'Tick "This is a starting price" for something priced with each couple (Day-of Coordination, from $600). It is kept off the Final Details Form; type the agreed price when you bill it.',
+      'Tick "The price includes GST" when the couple should pay exactly that price ($250 is billed as $238.10 + $11.90 GST). Tick "Plus the couple\'s own budget" for fireworks: the couple adds a budget, billed with no GST because the fireworks company\'s GST is already in it.',
       'Tick "Offer on the Final Details Form" on an add-on (propane, firewood, generator…) so couples can choose it, with a quantity, when they send their final numbers.',
     ],
     howTo: [

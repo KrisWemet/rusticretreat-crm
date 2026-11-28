@@ -123,6 +123,30 @@ with nothing recorded is only chased for 14 days after check-out, so weddings
 from before this existed do not flood the list; a deposit actually received is
 chased until it is closed.
 
+**Add-on price kinds (Nov 2026, the owner's fireworks and coordination).**
+Three add-on flags, all on the Packages page:
+- `price_includes_gst`: the price is the final price. It is split with
+  `extras.splitGstIncluded` (net rounded, GST = the rest), so $250 bills as
+  $238.10 + $11.90 and always adds back exactly. A plain-price × 1.05 would
+  give $250.01.
+- `plus_budget`: the couple also gives a budget, billed as its own line with
+  `invoice_items.gst_free = 1` and no GST, because the supplier's GST is already
+  inside it. `withGstLine` and `finalDetails.compute` charge GST only on ordinary
+  lines, plus the GST inside GST-included lines.
+- `price_from`: a starting price (Day-of Coordination, from $600). It is kept off
+  the Final Details Form, so nobody is charged the starting price automatically;
+  staff type the agreed price on Extras or the proposal.
+
+The runOnce `fireworks-service-plus-budget-v1` flagged fireworks, and
+`day-of-coordination-from-price-v1` flagged coordination. Fireworks are
+hidden from the proposal quick-add buttons: one GST on the proposal subtotal
+cannot make a GST-included $250 come out exact, and the budget isn't known
+then. The payments report takes an itemised invoice's GST from its GST line
+(5/105 only for invoices without lines), so a fireworks budget isn't counted
+as GST. **Trap:** the public Final Details route maps `offered` and `values`
+to a short list of fields. A new add-on field must be added there too, or the
+couple's page silently loses it; staff screens and API tests won't notice.
+
 **Extras and itemised invoices (Nov 2026).** Add-ons gained `unit_label`,
 `season_prices` (same shape and validation as packages, `services/packagePricing.js`)
 and `price_placeholder`. The runOnce `extras-list-2027` added Propane tank,
