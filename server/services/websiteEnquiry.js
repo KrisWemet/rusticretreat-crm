@@ -98,7 +98,8 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
     if (existing) {
       // A repeat enquiry adds to the record instead of being turned away.
       coupleId = existing.id; created = false;
-      db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?),
+      // An archived couple who writes in again is back in the client list.
+      db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), archived_at = NULL,
                   wedding_date = COALESCE(wedding_date, ?), guest_count = COALESCE(guest_count, ?) WHERE id = ?`)
         .run(existing.notes ? `${existing.notes}\n\n${note}` : note, phone, parseWeddingDate(weddingText), parseGuestCount(guests), coupleId);
     } else {
@@ -216,7 +217,7 @@ function recordBookingRequest(body = {}, now = new Date()) {
     if (existing) {
       coupleId = existing.id; created = false;
       // A lead who now asks to book is an inquiry; later stages are left alone.
-      db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), partner2_phone = COALESCE(partner2_phone, ?),
+      db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), partner2_phone = COALESCE(partner2_phone, ?), archived_at = NULL,
                   wedding_date = COALESCE(wedding_date, ?), venue_package = COALESCE(venue_package, ?),
                   referral_source = COALESCE(referral_source, ?), guest_count = COALESCE(guest_count, ?),
                   checkin_date = COALESCE(checkin_date, ?), checkout_date = COALESCE(checkout_date, ?),
