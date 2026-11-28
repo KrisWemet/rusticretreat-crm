@@ -77,8 +77,8 @@ router.post('/', rateLimit({ windowMs: 3600000, max: 5 }), (req, res) => {
   try {
     const result = db.prepare(`
       INSERT INTO couples
-        (partner1_name, partner2_name, email, phone, wedding_date, status, notes, budget_total, referral_source)
-      VALUES (?, ?, ?, ?, ?, 'lead', ?, 0, ?)
+        (partner1_name, partner2_name, email, phone, wedding_date, status, notes, budget_total, referral_source, guest_count)
+      VALUES (?, ?, ?, ?, ?, 'lead', ?, 0, ?, ?)
     `).run(
       partner1_name.trim(),
       partner2_name.trim(),
@@ -87,6 +87,7 @@ router.post('/', rateLimit({ windowMs: 3600000, max: 5 }), (req, res) => {
       wedding_date || null,
       message || null,
       heard_about || null,
+      Number.isInteger(Number(guest_count)) && Number(guest_count) > 0 ? Number(guest_count) : null,
     );
 
     const couple = db.prepare('SELECT * FROM couples WHERE id = ?').get(result.lastInsertRowid);

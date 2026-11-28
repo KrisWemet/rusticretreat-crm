@@ -349,3 +349,13 @@ test('the wrong year\'s agreement is refused using the couple\'s own wedding dat
   assert.equal(r.status, 400);
   assert.match(r.body.error, /2028/);
 });
+
+test('the guest count from an enquiry is kept on the couple, and staff can edit it', async () => {
+  const r = await call('POST', '/api/inquire', { partner1_name: 'Gus', partner2_name: 'Lia', email: `gus-${++n}@test.invalid`, wedding_date: '2031-06-14', guest_count: 72 }, null);
+  assert.ok([200, 201].includes(r.status), JSON.stringify(r.body));
+  const c = db.prepare("SELECT id, guest_count FROM couples WHERE partner1_name = 'Gus'").get();
+  assert.equal(c.guest_count, 72);
+  assert.equal((await call('PUT', `/api/couples/${c.id}`, { guest_count: 85 })).body.guest_count ?? db.prepare('SELECT guest_count FROM couples WHERE id = ?').get(c.id).guest_count, 85);
+  const made = await call('POST', '/api/couples', { partner1_name: 'Ro', partner2_name: 'Em', email: `ro-${++n}@test.invalid`, partner2_email: `em-${n}@test.invalid`, guest_count: '60' });
+  assert.equal(made.body.guest_count, 60);
+});

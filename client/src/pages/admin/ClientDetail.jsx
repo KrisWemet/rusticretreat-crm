@@ -291,6 +291,7 @@ export default function ClientDetail() {
             {[
               { label: 'Wedding Date', value: couple.wedding_date ? new Date(couple.wedding_date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'TBD' },
               { label: 'Package', value: couple.venue_package || 'Not selected' },
+              { label: 'Estimated guests', value: couple.guest_count || 'Not given' },
               { label: 'Heard about us', value: couple.referral_source || 'Not specified' },
               { label: 'Budget', value: couple.budget_total > 0 ? `$${couple.budget_total.toLocaleString()}` : 'TBD' },
             ].map(({ label, value }) => (
@@ -391,6 +392,7 @@ export default function ClientDetail() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Phone" value={form.phone || ''} onChange={e => setForm(f => ({...f, phone: e.target.value}))} />
             <Input label="Wedding Date" type="date" value={form.wedding_date || ''} onChange={e => setForm(f => ({...f, wedding_date: e.target.value}))} />
+            <Input label="Estimated guests" type="number" min="1" max="100" value={form.guest_count || ''} onChange={e => setForm(f => ({...f, guest_count: e.target.value}))} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select label="Venue Package" value={form.venue_package || ''} onChange={e => setForm(f => ({...f, venue_package: e.target.value}))}>
