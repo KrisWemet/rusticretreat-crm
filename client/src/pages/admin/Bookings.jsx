@@ -59,6 +59,26 @@ export default function Bookings() {
     return next
   })
 
+  // Choosing the couple fills the empty boxes from their record: check-in the
+  // Friday before a Saturday wedding, their package and guest count, then the
+  // check-out and price those imply. Nothing typed is replaced.
+  const pickCouple = (id) => setForm(p => {
+    const c = couples.find(x => String(x.id) === String(id))
+    let next = { ...p, couple_id: id }
+    if (!c) return next
+    if (!p.event_date && c.wedding_date) {
+      const t = new Date(`${c.wedding_date}T00:00:00Z`)
+      if (t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() - 1)
+      next.event_date = t.toISOString().slice(0, 10)
+    }
+    if (!p.package_name && c.venue_package && packages.some(x => x.name === c.venue_package)) next.package_name = c.venue_package
+    if (!p.guest_count && c.guest_count) next.guest_count = String(c.guest_count)
+    next = withCheckOut(p, next)
+    const after = expectedTotal(packages, next)
+    if (after != null && p.total_price === '') next.total_price = String(after)
+    return next
+  })
+
   // Locations offered: the venue's spaces plus anything typed on earlier bookings.
   const spaces = (base, key) => [...new Set([...base, ...bookings.map(b => b[key]).filter(Boolean)])]
   const unitLabel = { per_guest: ' per guest', per_night: ' per night' }
@@ -238,7 +258,7 @@ export default function Bookings() {
 
       <Modal isOpen={showForm} onClose={() => { setShowForm(false); setEditBooking(null) }} title={editBooking ? 'Edit Booking' : 'New Booking'} size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Select label="Couple" value={form.couple_id} onChange={f('couple_id')} required>
+          <Select label="Couple" value={form.couple_id} onChange={e => pickCouple(e.target.value)} required>
             <option value="">Select couple...</option>
             {couples.map(c => <option key={c.id} value={c.id}>{c.partner1_name} & {c.partner2_name}</option>)}
           </Select>
