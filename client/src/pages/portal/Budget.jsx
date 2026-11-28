@@ -17,6 +17,8 @@ export default function Budget() {
   const [showAdd, setShowAdd] = useState(false)
   const [editItem, setEditItem] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const [totalOpen, setTotalOpen] = useState(false)
+  const [totalDraft, setTotalDraft] = useState('')
   const f = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }))
 
   const fetchData = async () => {
@@ -35,6 +37,15 @@ export default function Budget() {
       else { await api.post('/api/budget/portal', data); toast.success('Item added!') }
       setShowAdd(false); setEditItem(null); setForm(emptyForm); fetchData()
     } catch { toast.error('Failed to save') }
+  }
+
+  // The couple sets their own overall budget; everything else is measured against it.
+  const saveTotal = async (e) => {
+    e.preventDefault()
+    try {
+      const r = await getCoupleAxios().put('/api/budget/portal/total', { budget_total: totalDraft })
+      setBudgetTotal(r.data.budget_total); setTotalOpen(false); toast.success('Total budget saved')
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not save your total budget') }
   }
 
   const openEdit = (item) => {
@@ -76,7 +87,14 @@ export default function Budget() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card p-5"><p className="text-xs text-slate-400 font-medium uppercase tracking-wide">Total Budget</p><p className="text-2xl font-bold text-slate-900 mt-1">${budgetTotal.toLocaleString()}</p></div>
+        <div className="card p-5">
+          <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">Total Budget</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">${budgetTotal.toLocaleString()}</p>
+          <button type="button" onClick={() => { setTotalDraft(budgetTotal ? String(budgetTotal) : ''); setTotalOpen(true) }}
+            className="mt-2 text-sm font-medium text-rose-600 hover:text-rose-700 py-1.5 -my-1.5">
+            {budgetTotal ? 'Change' : 'Set your budget'}
+          </button>
+        </div>
         <div className="card p-5"><p className="text-xs text-slate-400 font-medium uppercase tracking-wide">Estimated</p><p className="text-2xl font-bold text-blue-700 mt-1">${totalEstimated.toLocaleString()}</p></div>
         <div className="card p-5"><p className="text-xs text-slate-400 font-medium uppercase tracking-wide">Actual Spend</p><p className="text-2xl font-bold text-rose-700 mt-1">${totalActual.toLocaleString()}</p></div>
         <div className={`rounded-xl border p-5 ${remaining >= 0 ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'}`}>
@@ -181,6 +199,17 @@ export default function Budget() {
           ))}
         </div>
       )}
+
+      <Modal isOpen={totalOpen} onClose={() => setTotalOpen(false)} title="Your total budget" size="sm">
+        <form onSubmit={saveTotal} className="space-y-4">
+          <p className="text-sm text-slate-600">The overall amount you plan to spend on your wedding. Your estimated and actual costs are measured against it.</p>
+          <Input label="Total budget ($)" type="number" min="0" step="1" inputMode="decimal" value={totalDraft} onChange={e => setTotalDraft(e.target.value)} required placeholder="e.g. 25000" />
+          <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+            <button type="button" className="btn-secondary" onClick={() => setTotalOpen(false)}>Cancel</button>
+            <button type="submit" className="btn-primary">Save</button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal isOpen={showAdd} onClose={() => { setShowAdd(false); setEditItem(null) }} title={editItem ? 'Edit Budget Item' : 'Add Budget Item'} size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">

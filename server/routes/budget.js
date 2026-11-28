@@ -21,6 +21,16 @@ router.get('/portal', authenticateCouple, (req, res) => {
   res.json({ items, budget_total: couple ? couple.budget_total : 0 });
 });
 
+// Portal: the couple sets their own total budget (it was only ever set by
+// staff, so a new couple's tracker sat at $0 with no way to change it).
+router.put('/portal/total', authenticateCouple, (req, res) => {
+  const raw = String(req.body?.budget_total ?? '');
+  const total = /\d/.test(raw) ? Number(raw.replace(/[^0-9.]/g, '')) : NaN;
+  if (!Number.isFinite(total) || total < 0 || total > 10000000) return res.status(400).json({ error: 'Enter your total budget as an amount, e.g. 25000' });
+  db.prepare('UPDATE couples SET budget_total = ? WHERE id = ?').run(Math.round(total * 100) / 100, req.couple.coupleId);
+  res.json({ budget_total: Math.round(total * 100) / 100 });
+});
+
 // Portal: Add budget item
 router.post('/portal', authenticateCouple, (req, res) => {
   const { category, description, estimated_cost, actual_cost, paid, vendor_name, notes } = req.body;

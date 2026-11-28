@@ -32,14 +32,14 @@ router.get('/portal', authenticateCouple, (req, res) => {
 
 // Portal: Add vendor
 router.post('/portal', authenticateCouple, (req, res) => {
-  const { vendor_type, business_name, contact_name, phone, email, website, notes, booked } = req.body;
+  const { vendor_type, business_name, contact_name, phone, email, website, notes, booked, arrival_time } = req.body;
   if (!vendor_type || !business_name) return res.status(400).json({ error: 'Vendor type and business name required' });
 
   const result = db.prepare(`
-    INSERT INTO vendors (couple_id, vendor_type, business_name, contact_name, phone, email, website, notes, booked)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO vendors (couple_id, vendor_type, business_name, contact_name, phone, email, website, notes, booked, arrival_time)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(req.couple.coupleId, vendor_type, business_name, contact_name || null, phone || null,
-    email || null, website || null, notes || null, booked ? 1 : 0);
+    email || null, website || null, notes || null, booked ? 1 : 0, arrival_time || null);
 
   const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(vendor);

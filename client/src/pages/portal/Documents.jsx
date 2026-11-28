@@ -25,7 +25,14 @@ export default function Documents() {
   const [contracts, setContracts] = useState([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState('contracts')
+  // Sending the venue a file: the insurance certificate the agreement asks
+  // for, an AGLC licence, a layout sketch.
+  const [upCategory, setUpCategory] = useState('Insurance')
+  const [upFile, setUpFile] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [fileKey, setFileKey] = useState(0)
 
+  const loadFiles = () => getCoupleAxios().get('/api/portal/files').then(r => setDocuments(r.data)).catch(() => {})
   useEffect(() => {
     const api = getCoupleAxios()
     Promise.all([
@@ -36,6 +43,18 @@ export default function Documents() {
       setContracts(contractsRes.data)
     }).finally(() => setLoading(false))
   }, [])
+
+  const uploadFile = async (e) => {
+    e.preventDefault()
+    if (!upFile) return toast.error('Choose a file first')
+    const body = new FormData(); body.append('file', upFile); body.append('category', upCategory)
+    setUploading(true)
+    try {
+      await getCoupleAxios().post('/api/couple-files/portal', body)
+      toast.success('Sent to Rustic Retreat'); setUpFile(null); setFileKey(k => k + 1); loadFiles()
+    } catch (err) { toast.error(err.response?.data?.error || 'The upload did not go through. Please try again.') }
+    finally { setUploading(false) }
+  }
 
   const getFileIcon = (fileType) => {
     if (!fileType) return '📄'
@@ -158,11 +177,26 @@ export default function Documents() {
         </>
       ) : (
         <>
+          <form onSubmit={uploadFile} className="card p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800">Send us a file</h2>
+              <p className="text-sm text-slate-500 mt-0.5">For example your event liability insurance certificate (due 14 days before your event), AGLC licence or a layout sketch. PDF, photo, Word or Excel, up to 15 MB.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] gap-3">
+              <select aria-label="What kind of file" className="input-field" value={upCategory} onChange={e => setUpCategory(e.target.value)}>
+                {['Insurance', 'Licence & permits', 'Layout', 'Timeline', 'Vendor', 'Inspiration', 'Other'].map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <input key={fileKey} type="file" aria-label="Choose a file" onChange={e => setUpFile(e.target.files?.[0] || null)}
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.docx,.xlsx,.csv,.txt,application/pdf,image/*"
+                className="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:bg-rose-50 file:text-rose-700 file:font-medium" />
+            </div>
+            <button type="submit" disabled={uploading || !upFile} className="btn-primary w-full sm:w-auto justify-center">{uploading ? 'Uploading…' : 'Upload'}</button>
+          </form>
           {documents.length === 0 ? (
             <div className="card py-16 text-center">
               <DocumentTextIcon className="w-12 h-12 text-slate-200 mx-auto mb-3" />
               <p className="text-slate-400 font-medium">No files yet</p>
-              <p className="text-xs text-slate-300 mt-1">Your venue will share floor plans, menus, and other documents here.</p>
+              <p className="text-xs text-slate-300 mt-1">Files you send us, and floor plans, menus and other documents we share, appear here.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -174,13 +208,13 @@ export default function Documents() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-slate-800 truncate">{doc.filename}</h3>
-                      {doc.category && <p className="text-xs text-slate-400 mt-0.5 truncate">{doc.category}</p>}
+                      {doc.category && <p className="text-xs text-slate-400 mt-0.5 truncate">{doc.category}{doc.by_couple ? ' · Uploaded by you' : ''}</p>}
                       <p className="text-xs text-slate-300 mt-0.5">{doc.uploaded_at ? format(parseISO(doc.uploaded_at.replace(' ', 'T')), 'MMM d, yyyy') : ''}</p>
                     </div>
                   </div>
                   <div className="mt-3 pt-3 border-t border-slate-50">
                     <button type="button" className="text-sm font-medium text-rose-600 hover:text-rose-700" onClick={async () => {
-                      try { await downloadFile(api, `/api/portal/files/${doc.id}`, doc.filename) } catch { toast.error('Could not download the file') }
+                      try { await downloadFile(getCoupleAxios(), `/api/portal/files/${doc.id}`, doc.filename) } catch { toast.error('Could not download the file') }
                     }}>Download</button>
                   </div>
                 </div>

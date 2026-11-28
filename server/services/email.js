@@ -380,6 +380,21 @@ async function sendCoupleMessageAdmin({ coupleId, coupleNames, content }) {
   });
 }
 
+// A couple uploaded a file from their portal (e.g. their insurance certificate).
+async function sendCoupleUploadAdmin({ coupleId, coupleNames, filename, category }) {
+  if (!ADMIN_EMAIL) return { delivered: false, error: 'No ADMIN_EMAIL set' };
+  const url = `${BASE_URL}/clients/${coupleId}`;
+  return send({
+    kind: 'couple-upload',
+    coupleId,
+    to: ADMIN_EMAIL,
+    subject: `${coupleNames} uploaded a file: ${filename}`,
+    text: `${coupleNames} uploaded "${filename}" (${category}) from their wedding portal.\n\nOpen it on their client page (Files): ${url}`,
+    html: `<p><strong>${esc(coupleNames)}</strong> uploaded <strong>${esc(filename)}</strong> (${esc(category)}) from their wedding portal.</p>
+<p><a href="${esc(url)}" style="color:#e11d48">Open it on their client page (Files) →</a></p>`,
+  });
+}
+
 // ── Website enquiry / booking request → the venue ────────────────────────────
 // Replaces the Formspree email once the website sends its forms to the CRM.
 // Every answer is listed, the couple's page is linked, and replying goes
@@ -772,6 +787,7 @@ module.exports = {
   sendNewLeadAdmin,
   sendFormLink,
   sendBookingQuestionnaire,
+  sendCoupleUploadAdmin,
   sendFormCompletedAdmin,
   sendCoupleMessageAdmin,
   sendWebsiteSubmissionAdmin,

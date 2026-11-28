@@ -127,7 +127,7 @@ export default function Weekend() {
                     <div className="text-xs text-slate-500">{v.vendor_type}{v.contact_name ? ` · ${v.contact_name}` : ''}{v.phone ? ` · ${v.phone}` : ''}</div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    {v.arrival_time && <div className="text-xs text-slate-600">Arrives {v.arrival_time}</div>}
+                    {v.arrival_time && <div className="text-xs text-slate-600">Arrives {/^\d{1,2}:\d{2}$/.test(v.arrival_time) ? new Date(`2000-01-01T${v.arrival_time.padStart(5, "0")}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : v.arrival_time}</div>}
                     <div className={`text-[11px] font-medium ${v.booked ? 'text-emerald-600' : 'text-amber-600'}`}>{v.booked ? 'Booked' : 'Not booked yet'}</div>
                   </div>
                 </li>
