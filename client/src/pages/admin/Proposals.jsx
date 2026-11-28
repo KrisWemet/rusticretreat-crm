@@ -6,6 +6,7 @@ import {
   DocumentDuplicateIcon, LinkIcon, CheckCircleIcon, PrinterIcon,
 } from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
+import { withCheckOut } from '../../utils/packageDates'
 import { packagePriceFor } from '../../utils/packagePrice'
 import { format, parseISO } from 'date-fns'
 
@@ -130,12 +131,12 @@ export default function Proposals() {
     // Priced for the wedding's year: set the check-in date first.
     setForm(f => {
       const price = packagePriceFor(pkg, f.event_date)
-      return {
+      return withCheckOut(f, {
         ...f,
         package_name: pkg.name,
         title: f.title || `${pkg.name} Proposal`,
         items: [{ label: pkg.name, description: pkg.description || '', quantity: 1, unit_price: price, amount: price, kind: 'package' }, ...f.items.filter(i => i.kind !== 'package')],
-      }
+      })
     })
   }
   function addAddon(a) {
@@ -312,7 +313,7 @@ export default function Proposals() {
                 </div>
                 <div>
                   <label htmlFor="proposal-check-in-date-3" className="label">Check-In Date</label>
-                  <input id="proposal-check-in-date-3" name="proposal-check-in-date-3" type="date" className="input-field" value={form.event_date} onChange={e => setForm(f => ({ ...f, event_date: e.target.value }))} />
+                  <input id="proposal-check-in-date-3" name="proposal-check-in-date-3" type="date" className="input-field" value={form.event_date} onChange={e => setForm(f => withCheckOut(f, { ...f, event_date: e.target.value }))} />
                 </div>
                 <div>
                   <label htmlFor="proposal-check-out-date-4" className="label">Check-Out Date</label>
