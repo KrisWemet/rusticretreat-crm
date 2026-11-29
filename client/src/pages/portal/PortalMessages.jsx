@@ -2,32 +2,60 @@ import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { PaperAirplaneIcon, ChatBubbleLeftRightIcon, HeartIcon } from '@heroicons/react/24/outline'
 import { format, parseISO } from 'date-fns'
-import toast from 'react-hot-toast'
+
+function messageError(error, fallback) {
+  const response = error.response
+  const detail = response?.data?.error
+  const signInRequired = response?.status === 401
+  if (signInRequired && (!detail || detail === 'Invalid or expired token' || detail === 'Access token required')) {
+    return { text: 'Your portal session has expired. Sign in again to continue.', signInRequired }
+  }
+  return { text: typeof detail === 'string' && detail ? detail : fallback, signInRequired }
+}
 
 export default function PortalMessages() {
-  const { getCoupleAxios, couple } = useAuth()
+  const { getCoupleAxios, couple, logoutCouple } = useAuth()
+  const api = useRef(getCoupleAxios()).current
   const [messages, setMessages] = useState([])
   const [newMessage, setNewMessage] = useState('')
   const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [loadError, setLoadError] = useState(null)
+  const [sendError, setSendError] = useState(null)
   const messagesEndRef = useRef(null)
+  const coupleId = couple?.id
+  const sessionError = [sendError, loadError].find(error => error?.signInRequired)
 
-  const fetchMessages = async () => {
-    if (!couple) return
-    const r = await getCoupleAxios().get(`/api/messages/portal/${couple.id}`)
-    setMessages(r.data)
-  }
+  useEffect(() => {
+    if (!coupleId) return
+    let active = true
+    setLoading(true)
+    setLoadError(null)
+    api.get(`/api/messages/portal/${coupleId}`)
+      .then(({ data }) => { if (active) setMessages(data) })
+      .catch(error => {
+        if (active) setLoadError(messageError(error, 'Could not load your messages. Refresh the page to try again.'))
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [api, coupleId])
 
-  useEffect(() => { fetchMessages().catch(() => {}).finally(() => setLoading(false)) }, [couple])
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
   const sendMessage = async (e) => {
     e.preventDefault()
-    if (!newMessage.trim()) return
+    if (!coupleId || loading || sending || sessionError || !newMessage.trim()) return
+    setSending(true)
+    setSendError(null)
     try {
-      const r = await getCoupleAxios().post(`/api/messages/portal/${couple.id}`, { content: newMessage })
-      setMessages(prev => [...prev, r.data])
-      setNewMessage('')
-    } catch { toast.error('Failed to send') }
+      const { data } = await api.post(`/api/messages/portal/${coupleId}`, { content: newMessage })
+      setMessages(prev => [...prev, data])
+      setNewMessage(current => current === newMessage ? '' : current)
+    } catch (error) {
+      setSendError(messageError(error, 'Could not confirm that your message was sent. Check the conversation before trying again.'))
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -53,10 +81,13 @@ export default function PortalMessages() {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {loadError && !loadError.signInRequired && (
+            <p role="alert" className="text-sm text-rose-700">{loadError.text}</p>
+          )}
           {loading ? (
             <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-7 w-7 border-2 border-rose-200 border-t-rose-500" /></div>
           ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3">
+            !loadError && <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3">
               <ChatBubbleLeftRightIcon className="w-12 h-12 text-slate-200" />
               <div className="text-center">
                 <p className="text-sm font-medium text-slate-500">No messages yet</p>
@@ -86,6 +117,15 @@ export default function PortalMessages() {
         </div>
 
         {/* Input */}
+        {sessionError && (
+          <div role="alert" className="shrink-0 border-t border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <p>{sessionError.text}</p>
+            <button type="button" onClick={logoutCouple} className="mt-1 font-semibold underline">Sign in again</button>
+          </div>
+        )}
+        {sendError && !sendError.signInRequired && (
+          <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-rose-700">{sendError.text}</p>
+        )}
         <form onSubmit={sendMessage} className="p-4 border-t border-slate-100 flex gap-3 flex-shrink-0">
           <input
             type="text"
@@ -96,7 +136,8 @@ export default function PortalMessages() {
           />
           <button
             type="submit"
-            disabled={!newMessage.trim()}
+            aria-label={sending ? 'Sending message' : 'Send message'}
+            disabled={loading || sending || !!sessionError || !newMessage.trim()}
             className="bg-rose-500 hover:bg-rose-600 disabled:opacity-40 text-white p-2.5 rounded-lg transition-colors flex-shrink-0"
           >
             <PaperAirplaneIcon className="w-4 h-4" />
