@@ -13,7 +13,7 @@ process.env.JWT_SECRET = 'test-secret-gmail';
 process.env.NODE_ENV = 'test';
 process.env.GOOGLE_CLIENT_ID = 'cid';
 process.env.GOOGLE_CLIENT_SECRET = 'csecret';
-process.env.BASE_URL = 'https://crm.test';
+process.env.BASE_URL = 'https://sign.test'; // the live CRM's BASE_URL is the signing address
 process.env.SMTP_FROM = 'Rustic Retreat <noreply@rusticretreatalberta.ca>';
 
 const b64 = (s) => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
@@ -85,7 +85,9 @@ test('connecting: Settings gets a Google link, the callback stores lasting acces
   r = await call('POST', '/api/gmail/connect');
   const url = new URL(r.body.url);
   assert.equal(url.searchParams.get('scope'), 'https://www.googleapis.com/auth/gmail.readonly');
-  assert.equal(url.searchParams.get('redirect_uri'), 'https://crm.test/api/gmail/callback');
+  // The return address is the CRM address staff are on, not BASE_URL (on the
+  // live CRM that is the signing address, which Google refused).
+  assert.equal(url.searchParams.get('redirect_uri'), `${base}/api/gmail/callback`);
   assert.equal(url.searchParams.get('access_type'), 'offline');
   const state = url.searchParams.get('state');
 
@@ -95,8 +97,10 @@ test('connecting: Settings gets a Google link, the callback stores lasting acces
 
   r = await call('GET', `/api/gmail/callback?code=the-code&state=${state}`);
   assert.equal(r.status, 302);
-  assert.match(r.location, /^https:\/\/crm\.test\/settings\?gmail=connected/);
+  assert.ok(r.location.startsWith(`${base}/settings?gmail=connected`), r.location);
   assert.equal(seen.token[0].code, 'the-code');
+  // The code is exchanged with the same return address the sign-in used.
+  assert.equal(seen.token[0].redirect_uri, `${base}/api/gmail/callback`);
   r = await call('GET', '/api/gmail/status');
   assert.equal(r.body.connected, true);
   assert.equal(r.body.email, VENUE);

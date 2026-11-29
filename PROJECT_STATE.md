@@ -249,7 +249,11 @@ Owner, Nov 2026: track rusticretreatalberta@gmail.com so the CRM knows
 correspondence happened. An admin connects it from Settings → Venue Gmail
 (Google OAuth, scope `gmail.readonly`, refresh token in `gmail_account` on the
 volume DB). Needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in Railway and
-the redirect URI `${BASE_URL}/api/gmail/callback` registered in Google Cloud.
+the redirect URI `https://crm.rusticretreatalberta.ca/api/gmail/callback`
+registered in Google Cloud. The return address is built from the address staff
+clicked Connect on, **not BASE_URL**, which is the signing address (`sign.`):
+using BASE_URL gave Google's redirect_uri_mismatch on the first live try.
+`GMAIL_REDIRECT_BASE` overrides it.
 The OAuth app must be **In production** (unverified is fine for the venue's
 own account): in Testing, Google expires the refresh token after 7 days and
 the checks start failing with invalid_grant.

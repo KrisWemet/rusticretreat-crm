@@ -68,9 +68,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS couple_emails_couple ON couple_emails (couple_id, sent_at);
 `);
 try { db.exec('ALTER TABLE couples ADD COLUMN email_handled_at DATETIME'); } catch (e) { /* already there */ }
+try { db.exec('ALTER TABLE gmail_oauth_state ADD COLUMN base TEXT'); } catch (e) { /* already there */ }
 
 const configured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-const redirectUri = () => `${(process.env.BASE_URL || 'http://localhost:3001').replace(/\/$/, '')}/api/gmail/callback`;
+// Google sends the browser back to the CRM address staff clicked Connect on
+// (crm.…), not BASE_URL: on the live CRM, BASE_URL is the signing address
+// (sign.…), and Google refuses any return address not registered with it
+// (redirect_uri_mismatch, Nov 2026). GMAIL_REDIRECT_BASE overrides both.
+const cleanBase = (b) => String(b || '').replace(/\/$/, '');
+const redirectBase = (requestBase) => cleanBase(process.env.GMAIL_REDIRECT_BASE || requestBase || process.env.BASE_URL || 'http://localhost:3001');
+const redirectUri = (base) => `${cleanBase(base)}/api/gmail/callback`;
 const account = () => db.prepare('SELECT * FROM gmail_account WHERE id = 1').get();
 const sqlTime = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 
@@ -90,13 +97,14 @@ function status() {
 }
 
 // ── Google sign-in ──────────────────────────────────────────────────────────
-function authUrl(userId) {
+function authUrl(userId, requestBase) {
   if (!configured()) throw new Error('Gmail is not set up yet: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are missing in Railway.');
   db.prepare("DELETE FROM gmail_oauth_state WHERE created_at < datetime('now', '-30 minutes')").run();
   const state = crypto.randomBytes(24).toString('hex');
-  db.prepare('INSERT INTO gmail_oauth_state (state, user_id) VALUES (?, ?)').run(state, userId || null);
+  const base = redirectBase(requestBase);
+  db.prepare('INSERT INTO gmail_oauth_state (state, user_id, base) VALUES (?, ?, ?)').run(state, userId || null, base);
   const q = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(), response_type: 'code',
+    client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(base), response_type: 'code',
     scope: SCOPE, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
   });
   return `${AUTH_URL}?${q}`;
@@ -119,7 +127,8 @@ async function finishConnect({ code, state }) {
   db.prepare('DELETE FROM gmail_oauth_state WHERE state = ?').run(state);
   const tok = await postForm(`${OAUTH}/token`, {
     code, client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET,
-    redirect_uri: redirectUri(), grant_type: 'authorization_code',
+    // Must be the same return address the sign-in started with.
+    redirect_uri: redirectUri(row.base || redirectBase()), grant_type: 'authorization_code',
   });
   if (!tok.refresh_token) throw new Error('Google did not give the CRM lasting access. Remove the CRM under your Google Account → Security → Third-party access, then connect again.');
   cachedToken = { token: tok.access_token, expires: Date.now() + (tok.expires_in || 3600) * 1000 - 60000 };
