@@ -6,7 +6,6 @@ import TodayPanel from '../../components/TodayPanel'
 import {
   UsersIcon,
   CalendarDaysIcon,
-  ChatBubbleLeftRightIcon,
   ClipboardDocumentListIcon,
   BuildingStorefrontIcon,
   ChevronRightIcon,
@@ -80,7 +79,6 @@ export default function Dashboard() {
   const [stats, setStats] = useState({})
   const [recentClients, setRecentClients] = useState([])
   const [upcomingBookings, setUpcomingBookings] = useState([])
-  const [recentMessages, setRecentMessages] = useState([])
   const [pendingTasks, setPendingTasks] = useState([])
   const [attention, setAttention] = useState({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [], emails_waiting: [] })
   const [today, setToday] = useState(null)
@@ -90,10 +88,9 @@ export default function Dashboard() {
     async function load() {
       try {
         const api = getAdminAxios()
-        const [couplesRes, bookingsRes, msgsRes, tasksRes, attentionRes, todayRes] = await Promise.all([
+        const [couplesRes, bookingsRes, tasksRes, attentionRes, todayRes] = await Promise.all([
           api.get('/api/couples'),
           api.get('/api/bookings'),
-          api.get('/api/messages/all'),
           api.get('/api/tasks'),
           api.get('/api/analytics/attention'),
           api.get('/api/analytics/today'),
@@ -101,7 +98,6 @@ export default function Dashboard() {
 
         const couples = couplesRes.data
         const bookings = bookingsRes.data
-        const messages = msgsRes.data || []
         const tasks = tasksRes.data || []
 
         // Compared as calendar dates, so a wedding happening today still counts
@@ -115,7 +111,6 @@ export default function Dashboard() {
           .sort((a, b) => a.event_date.localeCompare(b.event_date))
 
         const leads = couples.filter(c => c.status === 'lead' || c.status === 'inquiry')
-        const unreadMsgs = messages.filter(m => m.sender_type === 'couple' && !m.read_at)
         const dueTasks = tasks.filter(t => !t.completed)
         const overdueTasks = tasks.filter(t => !t.completed && t.due_date && t.due_date.slice(0, 10) < todayStr)
 
@@ -123,7 +118,6 @@ export default function Dashboard() {
           totalCouples: couples.length,
           upcomingCount: upcoming.length,
           newLeads: leads.length,
-          unreadMessages: unreadMsgs.length,
           pendingTasks: dueTasks.length,
           overdueTasks: overdueTasks.length,
           booked: couples.filter(c => c.status === 'booked').length,
@@ -131,7 +125,6 @@ export default function Dashboard() {
         // The server already lists couples newest first.
         setRecentClients(couples.slice(0, 5))
         setUpcomingBookings(upcoming.slice(0, 5))
-        setRecentMessages(messages.filter(m => m.sender_type === 'couple').slice(-4).reverse())
         setPendingTasks([...dueTasks].sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999')).slice(0, 5))
         setToday(todayRes.data)
         setAttention({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [], emails_waiting: [], ...(attentionRes.data || {}) })
@@ -150,7 +143,6 @@ export default function Dashboard() {
   const modules = [
     { to: '/clients', icon: UsersIcon, label: 'Clients & Leads', description: 'Manage couples from initial inquiry through booking.', color: 'bg-violet-100 text-violet-600', badge: stats.newLeads },
     { to: '/bookings', icon: CalendarDaysIcon, label: 'Bookings', description: 'View and manage all event bookings, dates, and packages.', color: 'bg-blue-100 text-blue-600', badge: stats.upcomingCount },
-    { to: '/messages', icon: ChatBubbleLeftRightIcon, label: 'Messages', description: 'Communicate with couples through the portal inbox.', color: 'bg-rose-100 text-rose-600', badge: stats.unreadMessages },
     { to: '/tasks', icon: ClipboardDocumentListIcon, label: 'Tasks', description: 'Track internal to-dos, follow-ups, and preparations.', color: 'bg-amber-100 text-amber-600', badge: stats.overdueTasks },
     { to: '/vendors', icon: BuildingStorefrontIcon, label: 'Vendors', description: 'Manage vendor contacts, bookings, and partners.', color: 'bg-emerald-100 text-emerald-600', badge: 0 },
   ]
@@ -282,7 +274,7 @@ export default function Dashboard() {
       {/* Module Grid */}
       <div>
         <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Quick Access</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {modules.map(m => <ModuleCard key={m.to} {...m} />)}
         </div>
       </div>
@@ -325,36 +317,6 @@ export default function Dashboard() {
 
         {/* Right column */}
         <div className="space-y-4">
-          {/* Recent Messages */}
-          <div className="card">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-50">
-              <h2 className="text-sm font-semibold text-slate-800">Recent Messages</h2>
-              <Link to="/messages" className="text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1">
-                View all <ChevronRightIcon className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            <div className="divide-y divide-slate-50">
-              {recentMessages.length === 0 && (
-                <div className="px-5 py-6 text-center text-sm text-slate-400">No recent messages</div>
-              )}
-              {recentMessages.map(m => (
-                <div key={m.id} className="flex items-start gap-3 px-5 py-3">
-                  <div className="w-8 h-8 bg-rose-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <span className="text-rose-600 text-xs font-semibold">{m.sender_name?.charAt(0)?.toUpperCase()}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-700">{m.sender_name}</span>
-                      <span className="text-xs text-slate-400">{format(parseISO(m.created_at), 'MMM d')}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{m.content}</p>
-                  </div>
-                  {!m.read_at && <div className="w-2 h-2 bg-rose-500 rounded-full flex-shrink-0 mt-2"></div>}
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Pending Tasks */}
           <div className="card">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-50">

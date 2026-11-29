@@ -4,7 +4,6 @@ import {
   HomeIcon,
   UsersIcon,
   CalendarDaysIcon,
-  ChatBubbleLeftRightIcon,
   ClipboardDocumentListIcon,
   BuildingStorefrontIcon,
   ArrowRightOnRectangleIcon,
@@ -35,7 +34,6 @@ export const navItems = [
   { to: '/contracts',  icon: DocumentTextIcon,          label: 'Contracts' },
   { to: '/payments',   icon: BanknotesIcon,             label: 'Payments' },
   { to: '/forms',      icon: ClipboardDocumentCheckIcon, label: 'Forms' },
-  { to: '/messages',   icon: ChatBubbleLeftRightIcon,   label: 'Messages', badge: 'messages' },
   { to: '/tasks',      icon: ClipboardDocumentListIcon, label: 'Tasks', badge: 'tasks' },
   { to: '/vendors',    icon: BuildingStorefrontIcon,    label: 'Vendors' },
   { to: '/analytics',  icon: ChartBarIcon,              label: 'Analytics' },
@@ -46,12 +44,11 @@ export const navItems = [
   { to: '/settings',   icon: Cog6ToothIcon,             label: 'Settings' },
 ]
 
-export default function Sidebar({ unreadMessages = 0, pendingTasks = 0, open = false, onClose = () => {} }) {
+export default function Sidebar({ pendingTasks = 0, open = false, onClose = () => {} }) {
   const { user, logoutAdmin } = useAuth()
   const location = useLocation()
 
   const getBadge = (badge) => {
-    if (badge === 'messages' && unreadMessages > 0) return unreadMessages
     if (badge === 'tasks' && pendingTasks > 0) return pendingTasks
     return null
   }

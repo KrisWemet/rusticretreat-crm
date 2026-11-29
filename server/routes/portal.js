@@ -86,7 +86,7 @@ function nextSteps(coupleId) {
     steps.push({ kind: 'contract', title: `Sign "${s.title}"`, detail: `Waiting for ${s.name}`, url: `${baseUrl()}/sign/${s.signing_token}` });
   }
   for (const i of db.prepare('SELECT id, description, amount, due_date FROM invoices WHERE couple_id = ? AND paid = 0 ORDER BY due_date IS NULL, due_date').all(coupleId)) {
-    steps.push({ kind: 'payment', title: `${i.description}: $${Number(i.amount).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, due: i.due_date, overdue: !!(i.due_date && i.due_date < today), url: card.payUrlFor(i.id) });
+    steps.push({ kind: 'payment', title: `${i.description}: $${Number(i.amount).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, due: i.due_date, overdue: !!(i.due_date && i.due_date < today), url: card.payPathFor(i.id) });
   }
   const fdRec = db.prepare('SELECT access_token, token_expires_at, submitted_at FROM final_details WHERE couple_id = ?').get(coupleId);
   if (fdRec?.access_token && !fdRec.submitted_at && (!fdRec.token_expires_at || fdRec.token_expires_at > new Date().toISOString().replace('T', ' ').slice(0, 19))) {
@@ -220,11 +220,6 @@ router.get('/dashboard', authenticateCouple, (req, res) => {
     ORDER BY due_date ASC LIMIT 5
   `).all(req.couple.coupleId);
 
-  const unreadMessages = db.prepare(`
-    SELECT COUNT(*) as count FROM messages
-    WHERE couple_id = ? AND sender_type = 'staff' AND read_at IS NULL
-  `).get(req.couple.coupleId);
-
   // Remove password hash from response
   const { password_hash, ...coupleData } = couple;
 
@@ -237,7 +232,6 @@ router.get('/dashboard', authenticateCouple, (req, res) => {
       checklist: checklistStats
     },
     upcomingTasks,
-    unreadMessages: unreadMessages.count
   });
 });
 
@@ -276,7 +270,7 @@ router.get('/documents/admin/all', authenticateToken, (req, res) => {
 
 // Couple: change their portal password
 // Couple: their phone numbers. Emails are how they sign in and where signing
-// links go, so those are changed by the venue (Settings says to message us).
+// links go, so those are changed by the venue.
 router.get('/contact', authenticateCouple, (req, res) => {
   const c = db.prepare('SELECT partner1_name, partner2_name, email, partner2_email, phone, partner2_phone FROM couples WHERE id = ?').get(req.couple.coupleId);
   res.json(c || {});
@@ -315,7 +309,8 @@ router.get('/invoices', authenticateCouple, (req, res) => {
   const items = extras.itemsByInvoice(rows.map(r => r.id));
   // Each unpaid invoice carries its pay link (e-Transfer details, and card with
   // its fee when card payment is on).
-  res.json(rows.map(r => ({ ...r, items: items[r.id] || [], pay_url: r.paid ? null : card.payUrlFor(r.id) })));
+  // Keep portal payments on the same origin so the couple can return to their session.
+  res.json(rows.map(r => ({ ...r, items: items[r.id] || [], pay_url: r.paid ? null : card.payPathFor(r.id) })));
 });
 
 // Couple: get their contracts

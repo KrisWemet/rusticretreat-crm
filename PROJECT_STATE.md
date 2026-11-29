@@ -792,13 +792,13 @@ is overwritten. They print on the event order. `/api/portal/weekend` is the
 couple's snapshot (stay, guests: Final Details counts once submitted, else the
 booking estimate; schedule; vendors; extras ordered from `invoice_items`).
 
-### Couples' portal messages email the venue
+### Couples contact the venue directly
 
-`POST /api/messages/portal/:coupleId` emails `ADMIN_EMAIL` ("New message from
-…", with a link to `/messages?couple=ID`). One email per burst: none if the
-couple has another unread message from the last 15 minutes. Unread couple
-messages are also a section of the 7 AM summary (`today.js unread_messages`).
-Before this, a couple's message waited until someone happened to open Messages.
+Couples can email Rustic Retreat or text their coordinator. Old portal Messages
+links return to the dashboard, and the API refuses new portal posts from both
+sides. Staff can email clients from the client record, and their replies go to
+the venue inbox. Historical portal posts remain in the staff thread. The 7 AM
+summary flags unread SMS when available and unanswered Gmail correspondence.
 
 ### Final Details prices come from the server only
 

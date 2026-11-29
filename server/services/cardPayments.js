@@ -52,8 +52,10 @@ function ensureToken(invoiceId) {
   return token;
 }
 
-const payUrl = (token) => `${baseUrl()}/pay/${token}`;
-const payUrlFor = (invoiceId) => { const t = ensureToken(invoiceId); return t ? payUrl(t) : null; };
+const payPath = (token) => `/pay/${token}`;
+const payUrl = (token) => `${baseUrl()}${payPath(token)}`;
+const payPathFor = (invoiceId) => { const token = ensureToken(invoiceId); return token ? payPath(token) : null; };
+const payUrlFor = (invoiceId) => { const path = payPathFor(invoiceId); return path ? `${baseUrl()}${path}` : null; };
 
 function invoiceForToken(token) {
   if (!/^[a-f0-9]{48}$/.test(String(token || ''))) return null;
@@ -61,4 +63,4 @@ function invoiceForToken(token) {
     FROM invoices i JOIN couples c ON c.id = i.couple_id WHERE i.pay_token = ?`).get(token) || null;
 }
 
-module.exports = { MAX_FEE_PCT, enabled, feePct, setFeePct, cardQuote, ensureToken, payUrl, payUrlFor, invoiceForToken, r2 };
+module.exports = { MAX_FEE_PCT, enabled, feePct, setFeePct, cardQuote, ensureToken, payUrl, payUrlFor, payPathFor, invoiceForToken, r2 };

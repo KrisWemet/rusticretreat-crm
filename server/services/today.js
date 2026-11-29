@@ -67,12 +67,11 @@ function todaySummary(today) {
   `).all(weekEnd).map(b => ({ ...b, end_date: b.end_date || defaultEndDate(b.event_date, b.package_name) || b.event_date }))
     .filter(b => b.end_date >= today);
 
-  // Couples write from their portal; until a member of staff opens the
-  // conversation the messages count as unread.
+  // Include incoming texts. Former portal messages stay in the client history.
   const unread = db.prepare(`
     SELECT m.couple_id, COUNT(*) AS n, substr(MIN(m.created_at), 1, 10) AS oldest, c.partner1_name, c.partner2_name
     FROM messages m JOIN couples c ON c.id = m.couple_id
-    WHERE m.sender_type = 'couple' AND m.read_at IS NULL AND ${live}
+    WHERE m.sender_type = 'couple' AND m.channel = 'sms' AND m.read_at IS NULL AND ${live}
     GROUP BY m.couple_id ORDER BY MIN(m.created_at)
   `).all();
 
