@@ -17,7 +17,7 @@ import {
   CalendarDaysIcon,
 } from '@heroicons/react/24/outline'
 
-const navItems = [
+export const navItems = [
   { to: '/portal/dashboard', icon: HomeIcon, label: 'Dashboard' },
   { to: '/portal/weekend', icon: CalendarDaysIcon, label: 'Our Weekend' },
   { to: '/portal/checklist', icon: ClipboardDocumentCheckIcon, label: 'Planning Checklist' },

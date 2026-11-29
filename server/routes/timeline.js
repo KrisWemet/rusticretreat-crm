@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken, authenticateCouple, authenticateAny } = require('../middleware/auth');
-const { parseTime, formatTime, isDay, addDays, daysBetween, sortRunOfShow } = require('../services/planning');
+const { authenticateToken, authenticateCouple, coupleOnly, staffViewOnly } = require('../middleware/auth');
+const { parseTime, formatTime, isDay, daysBetween, sortRunOfShow } = require('../services/planning');
 
 // The run of show. Built for the couple portal (one undated day-of list) and
 // now used by staff to plan a whole three- or five-day wedding: each item can
@@ -88,40 +88,16 @@ router.delete('/templates/:id', authenticateToken, (req, res) => {
   res.json({ success: true });
 });
 
-// Copy a template into a couple's run of show, starting on start_date.
-// Existing items are kept unless replace is set, and even then the items the
-// couple added themselves are kept: replacing the venue's plan never deletes
-// the couple's own work.
-router.post('/couple/:coupleId/apply-template', authenticateToken, (req, res) => {
-  const couple = db.prepare('SELECT id FROM couples WHERE id = ?').get(req.params.coupleId);
-  if (!couple) return res.status(404).json({ error: 'Couple not found' });
-  const tpl = db.prepare('SELECT * FROM timeline_templates WHERE id = ?').get(req.body.template_id);
-  if (!tpl) return res.status(404).json({ error: 'Template not found' });
-  const start = req.body.start_date || null;
-  if (start && !isDay(start)) return res.status(400).json({ error: 'Choose the first day of the wedding' });
-  const items = JSON.parse(tpl.items || '[]');
-  db.transaction(() => {
-    if (req.body.replace) db.prepare("DELETE FROM timeline_events WHERE couple_id = ? AND COALESCE(added_by, '') <> 'couple'").run(couple.id);
-    for (const it of items) {
-      const { value } = readItem({ ...it, day_date: start ? addDays(start, Number(it.day_offset) || 0) : null });
-      if (value) insertItem(couple.id, value, { addedBy: req.user?.name || 'Venue', locked: !!it.locked });
-    }
-  })();
-  res.json(listFor(couple.id));
-});
+// The schedule is the couple's (owner, Nov 2026): staff no longer add to it or
+// apply templates to it. Items the venue locked earlier stay locked.
+router.post('/couple/:coupleId/apply-template', authenticateToken, staffViewOnly);
 
 // ── Staff ────────────────────────────────────────────────────────────────────
 router.get('/couple/:coupleId', authenticateToken, (req, res) => {
   res.json(listFor(req.params.coupleId));
 });
 
-router.post('/couple/:coupleId', authenticateToken, (req, res) => {
-  const couple = db.prepare('SELECT id FROM couples WHERE id = ?').get(req.params.coupleId);
-  if (!couple) return res.status(404).json({ error: 'Couple not found' });
-  const { value, error } = readItem(req.body);
-  if (error) return res.status(400).json({ error });
-  res.status(201).json(insertItem(couple.id, value, { addedBy: req.user?.name || 'Venue', locked: !!req.body.locked }));
-});
+router.post('/couple/:coupleId', authenticateToken, staffViewOnly);
 
 // The couple's changes are recorded where staff look (the couple's activity),
 // so a moved ceremony time is never a surprise on the day.
@@ -142,8 +118,8 @@ router.post('/portal', authenticateCouple, (req, res) => {
   res.status(201).json(item);
 });
 
-// ── Either side, each limited to its own couple ──────────────────────────────
-router.put('/:id', authenticateAny, (req, res) => {
+// ── The couple only (staff view but do not change) ───────────────────────────
+router.put('/:id', coupleOnly, (req, res) => {
   const event = db.prepare('SELECT * FROM timeline_events WHERE id = ?').get(req.params.id);
   if (!event) return res.status(404).json({ error: 'Event not found' });
   const byCouple = !!req.auth.coupleId;
@@ -167,7 +143,7 @@ router.put('/:id', authenticateAny, (req, res) => {
   res.json(after);
 });
 
-router.delete('/:id', authenticateAny, (req, res) => {
+router.delete('/:id', coupleOnly, (req, res) => {
   const event = db.prepare('SELECT * FROM timeline_events WHERE id = ?').get(req.params.id);
   if (!event) return res.status(404).json({ error: 'Event not found' });
   if (req.auth.coupleId && req.auth.coupleId !== event.couple_id) return res.status(403).json({ error: 'Access denied' });

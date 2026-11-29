@@ -68,7 +68,7 @@ export default function Forms() {
 
   if (active) {
     return (
-      <div className="p-6 max-w-2xl space-y-5">
+      <div className="p-4 sm:p-6 max-w-2xl space-y-5">
         <button onClick={() => setActive(null)} className="text-sm text-slate-500 hover:text-slate-700 flex items-center gap-1"><ArrowLeftIcon className="w-4 h-4" /> Back to forms</button>
         <div className="card p-6 space-y-5">
           <div>
@@ -88,7 +88,7 @@ export default function Forms() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-3xl">
       <div>
         <h1 className="page-title">Forms & Questionnaires</h1>
         <p className="page-subtitle">Help us prepare for your special weekend</p>

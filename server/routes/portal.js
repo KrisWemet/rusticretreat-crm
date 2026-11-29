@@ -106,7 +106,8 @@ router.get('/next-steps', authenticateCouple, (req, res) => {
 });
 
 router.get('/files', authenticateCouple, (req, res) => {
-  res.json(db.prepare('SELECT id, filename, mime_type, size, category, uploaded_at FROM couple_files WHERE couple_id = ? AND shared_with_couple = 1 ORDER BY uploaded_at DESC').all(req.couple.coupleId));
+  res.json(db.prepare(`SELECT id, filename, mime_type, size, category, uploaded_at, (uploaded_by = 'couple') AS by_couple
+    FROM couple_files WHERE couple_id = ? AND shared_with_couple = 1 ORDER BY uploaded_at DESC, id DESC`).all(req.couple.coupleId));
 });
 
 router.get('/files/:id', authenticateCouple, (req, res) => {
@@ -179,7 +180,8 @@ router.get('/notes/:coupleId', authenticateToken, (req, res) => {
   if (!c) return res.status(404).json({ error: 'Couple not found' });
   res.json(notesOut(c));
 });
-router.put('/notes/:coupleId', authenticateToken, (req, res) => saveNotes(Number(req.params.coupleId), req.body, req.user?.name || 'staff', res));
+// The couple's plans and notes are theirs: staff read them, only the couple edits.
+router.put('/notes/:coupleId', authenticateToken, require('../middleware/auth').staffViewOnly);
 
 // Get couple's own profile/dashboard data
 router.get('/dashboard', authenticateCouple, (req, res) => {
@@ -273,6 +275,19 @@ router.get('/documents/admin/all', authenticateToken, (req, res) => {
 });
 
 // Couple: change their portal password
+// Couple: their phone numbers. Emails are how they sign in and where signing
+// links go, so those are changed by the venue (Settings says to message us).
+router.get('/contact', authenticateCouple, (req, res) => {
+  const c = db.prepare('SELECT partner1_name, partner2_name, email, partner2_email, phone, partner2_phone FROM couples WHERE id = ?').get(req.couple.coupleId);
+  res.json(c || {});
+});
+router.put('/contact', authenticateCouple, (req, res) => {
+  const clean = (v) => String(v ?? '').trim().slice(0, 40) || null;
+  db.prepare('UPDATE couples SET phone = ?, partner2_phone = ? WHERE id = ?')
+    .run(clean(req.body?.phone), clean(req.body?.partner2_phone), req.couple.coupleId);
+  res.json(db.prepare('SELECT partner1_name, partner2_name, email, partner2_email, phone, partner2_phone FROM couples WHERE id = ?').get(req.couple.coupleId));
+});
+
 router.post('/change-password', authenticateCouple, (req, res) => {
   const { current_password, new_password } = req.body;
   if (!current_password || !new_password) {

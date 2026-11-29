@@ -61,7 +61,7 @@ export default function Clients() {
     e.preventDefault()
     try {
       const api = getAdminAxios()
-      await api.post('/api/couples', { ...form, budget_total: form.budget_total ? parseFloat(form.budget_total) : 0 })
+      await api.post('/api/couples', form)
       toast.success('Couple added!')
       setShowAdd(false)
       setForm(emptyForm)
@@ -231,7 +231,6 @@ export default function Clients() {
             <Select label="Status" value={form.status} onChange={f('status')}>
               {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
             </Select>
-            <Input label="Budget" type="number" value={form.budget_total} onChange={f('budget_total')} placeholder="0" />
           </div>
           <div>
             <label htmlFor="clients-notes-1" className="label">Notes</label>

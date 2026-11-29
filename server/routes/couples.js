@@ -85,7 +85,7 @@ router.post('/', authenticateToken, (req, res) => {
       INSERT INTO couples (partner1_name, partner2_name, email, partner2_email, phone, wedding_date, venue_package, status, notes, budget_total, referral_source, guest_count)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(partner1_name, partner2_name, email, partner2_email || null, phone || null, wedding_date || null,
-      venue_package || null, status || 'lead', notes || null, budget_total || 0, referral_source || null, guests(guest_count));
+      venue_package || null, status || 'lead', notes || null, 0, referral_source || null, guests(guest_count));
 
     const couple = db.prepare('SELECT * FROM couples WHERE id = ?').get(result.lastInsertRowid);
     // A couple added by hand as an enquiry gets any checklist set to apply on enquiry.
@@ -140,7 +140,7 @@ router.put('/:id', authenticateToken, (req, res) => {
       venue_package !== undefined ? venue_package : couple.venue_package,
       status || couple.status,
       notes !== undefined ? notes : couple.notes,
-      budget_total !== undefined ? budget_total : couple.budget_total,
+      couple.budget_total, // the couple's own figure, set in their portal
       referral_source !== undefined ? (referral_source || null) : couple.referral_source,
       guest_count !== undefined ? guests(guest_count) : couple.guest_count,
       req.params.id

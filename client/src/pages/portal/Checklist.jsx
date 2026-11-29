@@ -18,6 +18,7 @@ export default function Checklist() {
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [showCompleted, setShowCompleted] = useState(true)
   const [form, setForm] = useState({ title: '', description: '', due_date: '', category: 'General' })
+  const [editing, setEditing] = useState(null)
   const f = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }))
 
   const fetchItems = async () => {
@@ -27,12 +28,21 @@ export default function Checklist() {
 
   useEffect(() => { fetchItems().catch(() => {}).finally(() => setLoading(false)) }, [])
 
+  // One form for adding a task and changing one (its wording, date or category).
   const handleAdd = async (e) => {
     e.preventDefault()
     try {
-      await getCoupleAxios().post('/api/checklist/portal', form)
-      toast.success('Item added!'); setShowAdd(false); setForm({ title: '', description: '', due_date: '', category: 'General' }); fetchItems()
-    } catch { toast.error('Failed to add item') }
+      if (editing) await getCoupleAxios().put(`/api/checklist/${editing.id}`, { ...form, due_date: form.due_date || null })
+      else await getCoupleAxios().post('/api/checklist/portal', form)
+      toast.success(editing ? 'Task updated' : 'Item added!'); setShowAdd(false); setEditing(null)
+      setForm({ title: '', description: '', due_date: '', category: 'General' }); fetchItems()
+    } catch { toast.error(editing ? 'Could not update the task' : 'Failed to add item') }
+  }
+
+  const openEdit = (item) => {
+    setEditing(item)
+    setForm({ title: item.title, description: item.description || '', due_date: item.due_date || '', category: item.category || 'General' })
+    setShowAdd(true)
   }
 
   const toggleComplete = async (item) => {
@@ -61,13 +71,13 @@ export default function Checklist() {
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-4xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-4xl">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-title">Planning Checklist</h1>
           <p className="page-subtitle">{completed} of {total} tasks complete · {pct}%</p>
         </div>
-        <button className="btn-primary" onClick={() => setShowAdd(true)}>
+        <button className="btn-primary" onClick={() => { setEditing(null); setForm({ title: '', description: '', due_date: '', category: 'General' }); setShowAdd(true) }}>
           <PlusIcon className="w-4 h-4" />
           Add Task
         </button>
@@ -93,14 +103,14 @@ export default function Checklist() {
         <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 flex-wrap">
           {CATEGORIES.slice(0, 8).map(cat => (
             <button key={cat} onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${categoryFilter === cat ? 'bg-rose-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}>
+              className={`px-3 py-2.5 sm:py-1.5 rounded-md text-sm sm:text-xs font-medium transition-colors ${categoryFilter === cat ? 'bg-rose-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}>
               {cat}
             </button>
           ))}
         </div>
         <button
           onClick={() => setShowCompleted(!showCompleted)}
-          className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${!showCompleted ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:text-slate-700'}`}
+          className={`text-sm sm:text-xs px-3 py-2.5 sm:py-1.5 rounded-lg border font-medium transition-colors ${!showCompleted ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:text-slate-700'}`}
         >
           {showCompleted ? 'Hide completed' : 'Show completed'}
         </button>
@@ -116,7 +126,7 @@ export default function Checklist() {
             <div className="divide-y divide-slate-50">
               {filtered.map(item => (
                 <div key={item.id} className={`flex items-start gap-4 px-5 py-4 hover:bg-slate-50/50 transition-colors ${item.completed ? 'opacity-60' : ''}`}>
-                  <button onClick={() => toggleComplete(item)} className="mt-0.5 flex-shrink-0">
+                  <button onClick={() => toggleComplete(item)} className="mt-0.5 flex-shrink-0 p-2.5 -m-2.5 sm:p-0 sm:m-0" aria-label={item.completed ? `Mark ${item.title} not done` : `Mark ${item.title} done`}>
                     {item.completed
                       ? <CheckCircleSolid className="w-5 h-5 text-emerald-500" />
                       : <CheckCircleIcon className="w-5 h-5 text-slate-300 hover:text-emerald-400 transition-colors" />}
@@ -132,7 +142,10 @@ export default function Checklist() {
                       <p className="text-xs text-slate-400 mt-1">Due {format(parseISO(item.due_date), 'MMMM d, yyyy')}</p>
                     )}
                   </div>
-                  <button onClick={() => deleteItem(item.id)} className="text-xs text-slate-300 hover:text-red-400 transition-colors flex-shrink-0">Remove</button>
+                  <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-3 flex-shrink-0">
+                    <button onClick={() => openEdit(item)} aria-label={`Edit ${item.title}`} className="text-sm sm:text-xs text-rose-600 hover:text-rose-700 font-medium py-2 -my-2 px-2 -mx-2">Edit</button>
+                    <button onClick={() => deleteItem(item.id)} className="text-sm sm:text-xs text-slate-400 sm:text-slate-300 hover:text-red-400 transition-colors py-2 -my-2 px-2 -mx-2">Remove</button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -140,19 +153,19 @@ export default function Checklist() {
         </div>
       )}
 
-      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="Add Checklist Item">
+      <Modal isOpen={showAdd} onClose={() => { setShowAdd(false); setEditing(null) }} title={editing ? 'Edit Task' : 'Add Checklist Item'}>
         <form onSubmit={handleAdd} className="space-y-4">
           <Input label="Task" value={form.title} onChange={f('title')} required placeholder="What needs to be done?" />
           <Textarea label="Details (optional)" value={form.description} onChange={f('description')} placeholder="Notes, links, reminders..." rows={2} />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Due Date" type="date" value={form.due_date} onChange={f('due_date')} />
             <Select label="Category" value={form.category} onChange={f('category')}>
               {ADD_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </Select>
           </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
-            <button type="button" className="btn-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
-            <button type="submit" className="btn-primary">Add Task</button>
+            <button type="button" className="btn-secondary" onClick={() => { setShowAdd(false); setEditing(null) }}>Cancel</button>
+            <button type="submit" className="btn-primary">{editing ? 'Save Task' : 'Add Task'}</button>
           </div>
         </form>
       </Modal>

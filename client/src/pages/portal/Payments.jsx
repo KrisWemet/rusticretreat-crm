@@ -41,6 +41,9 @@ export default function Payments() {
     window.location.href = inv.pay_url
   }
 
+  // Soonest first; payments with no date yet go last.
+  const ordered = [...invoices].sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.id - b.id)
+  const money = (n) => Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const paid   = invoices.filter(i => i.paid)
   const unpaid = invoices.filter(i => !i.paid)
   const total  = invoices.reduce((s, i) => s + i.amount, 0)
@@ -55,12 +58,13 @@ export default function Payments() {
     const d = parseISO(inv.due_date)
     if (isPast(d) && !isToday(d)) return { label: 'Overdue', cls: 'bg-red-100 text-red-700', Icon: ExclamationTriangleIcon }
     const days = differenceInDays(d, new Date())
-    if (days <= 30) return { label: `Due in ${days}d`, cls: 'bg-amber-100 text-amber-700', Icon: ClockIcon }
+    if (isToday(d)) return { label: 'Due today', cls: 'bg-amber-100 text-amber-700', Icon: ClockIcon }
+    if (days <= 30) return { label: `Due in ${days} day${days === 1 ? '' : 's'}`, cls: 'bg-amber-100 text-amber-700', Icon: ClockIcon }
     return { label: 'Upcoming', cls: 'bg-blue-100 text-blue-700', Icon: ClockIcon }
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-5 max-w-3xl">
       <div>
         <h1 className="page-title">Payment Schedule</h1>
         <p className="page-subtitle">Track your payments and upcoming due dates</p>
@@ -80,15 +84,15 @@ export default function Payments() {
           <div className="card p-5 space-y-4">
             <div className="grid grid-cols-3 gap-4">
               <div className="text-center">
-                <div className="text-xl font-bold text-slate-800">${total.toLocaleString()}</div>
+                <div className="text-base sm:text-xl font-bold text-slate-800">${money(total)}</div>
                 <div className="text-xs text-slate-400 mt-0.5">Total (CAD)</div>
               </div>
               <div className="text-center">
-                <div className="text-xl font-bold text-emerald-700">${collected.toLocaleString()}</div>
+                <div className="text-base sm:text-xl font-bold text-emerald-700">${money(collected)}</div>
                 <div className="text-xs text-slate-400 mt-0.5">Paid</div>
               </div>
               <div className="text-center">
-                <div className="text-xl font-bold text-blue-700">${remaining.toLocaleString()}</div>
+                <div className="text-base sm:text-xl font-bold text-blue-700">${money(remaining)}</div>
                 <div className="text-xs text-slate-400 mt-0.5">Balance Remaining</div>
               </div>
             </div>
@@ -110,7 +114,7 @@ export default function Payments() {
 
           {/* Invoice list */}
           <div className="space-y-3">
-            {invoices.map((inv, idx) => {
+            {ordered.map((inv, idx) => {
               const badge = statusBadge(inv)
               const BadgeIcon = badge.Icon
               return (
@@ -144,7 +148,7 @@ export default function Payments() {
                           )}
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <div className="text-lg font-bold text-slate-800">${inv.amount.toLocaleString()}</div>
+                          <div className="text-lg font-bold text-slate-800">${money(inv.amount)}</div>
                           <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium mt-1 ${badge.cls}`}>
                             <BadgeIcon className="w-3.5 h-3.5" />
                             {badge.label}

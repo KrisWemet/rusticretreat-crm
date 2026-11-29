@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 
 // The couple's plans and notes: one text, written by the couple in their portal
-// and read (and edited) by staff on the Event plan tab. Printed on the event
+// and read by staff on the Event plan tab (readOnly: staff view, not edit). Printed on the event
 // order. A save carries the version it started from, so if the other side
 // saved in the meantime nothing is overwritten: their version is shown next to
 // this one and the person chooses.
@@ -13,7 +13,7 @@ const when = (s) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-export default function PlanNotes({ api, url, audience = 'couple', rows = 10, placeholder = '', saveLabel = 'Save notes' }) {
+export default function PlanNotes({ api, url, audience = 'couple', rows = 10, placeholder = '', saveLabel = 'Save notes', readOnly = false }) {
   const [saved, setSaved] = useState(null) // { text, updated_at, updated_by }
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -42,6 +42,12 @@ export default function PlanNotes({ api, url, audience = 'couple', rows = 10, pl
   }
 
   if (!saved) return <p className="text-sm text-slate-400">Loading…</p>
+  if (readOnly) return (
+    <div>
+      <div className="whitespace-pre-wrap text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 min-h-[4rem]">{saved.text || <span className="text-slate-400">{placeholder || 'No notes yet.'}</span>}</div>
+      {saved.updated_at && <p className="text-xs text-slate-400 mt-2">Last saved by {byLabel(saved.updated_by)} · {when(saved.updated_at)}</p>}
+    </div>
+  )
   const id = `plan-notes-${audience}`
   return (
     <div>

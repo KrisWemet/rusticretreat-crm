@@ -43,8 +43,8 @@ export default function Weekend() {
     return keys.map(day => ({ day, items: w.schedule.filter(s => (s.day_date || '') === day) }))
   }, [w])
 
-  if (failed) return <div className="p-6"><p className="text-slate-500">We couldn't load your weekend just now. Please try again in a moment.</p></div>
-  if (!w) return <div className="p-6"><p className="text-slate-400">Loading…</p></div>
+  if (failed) return <div className="p-4 sm:p-6"><p className="text-slate-500">We couldn't load your weekend just now. Please try again in a moment.</p></div>
+  if (!w) return <div className="p-4 sm:p-6"><p className="text-slate-400">Loading…</p></div>
 
   const g = w.guests || {}
   const guestValue = g.guests != null ? `${g.guests} guest${g.guests === 1 ? '' : 's'}` : null
@@ -54,7 +54,7 @@ export default function Weekend() {
   const nights = w.stay?.nights
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl weekend-page">
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl weekend-page">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title">Our weekend</h1>
@@ -80,7 +80,7 @@ export default function Weekend() {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold text-slate-900">Each day at a glance</h2>
-          <Link to="/portal/timeline" className="text-sm font-medium text-rose-600 hover:underline inline-flex items-center gap-0.5 print:hidden">Edit our schedule <ChevronRightIcon className="w-4 h-4" /></Link>
+          <Link to="/portal/timeline" className="text-sm font-medium text-rose-600 hover:underline inline-flex items-center gap-0.5 print:hidden py-2 -my-2 px-2 -mx-2">Edit our schedule <ChevronRightIcon className="w-4 h-4" /></Link>
         </div>
         {days.length === 0 ? (
           <div className="card p-6 text-sm text-slate-500">Nothing on your schedule yet. <Link to="/portal/timeline" className="text-rose-600 hover:underline">Start your day-of timeline</Link>.</div>
@@ -116,7 +116,7 @@ export default function Weekend() {
         <section className="card p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-semibold text-slate-900">Vendors</h2>
-            <Link to="/portal/vendors" className="text-sm font-medium text-rose-600 hover:underline print:hidden">Manage</Link>
+            <Link to="/portal/vendors" className="text-sm font-medium text-rose-600 hover:underline print:hidden py-2 -my-2 px-2 -mx-2">Manage</Link>
           </div>
           {w.vendors.length === 0 ? <p className="text-sm text-slate-500">No vendors added yet. <Link to="/portal/vendors" className="text-rose-600 hover:underline">Add your photographer, caterer, DJ…</Link></p> : (
             <ul className="divide-y divide-slate-100">
@@ -127,7 +127,7 @@ export default function Weekend() {
                     <div className="text-xs text-slate-500">{v.vendor_type}{v.contact_name ? ` · ${v.contact_name}` : ''}{v.phone ? ` · ${v.phone}` : ''}</div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    {v.arrival_time && <div className="text-xs text-slate-600">Arrives {v.arrival_time}</div>}
+                    {v.arrival_time && <div className="text-xs text-slate-600">Arrives {/^\d{1,2}:\d{2}$/.test(v.arrival_time) ? new Date(`2000-01-01T${v.arrival_time.padStart(5, "0")}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : v.arrival_time}</div>}
                     <div className={`text-[11px] font-medium ${v.booked ? 'text-emerald-600' : 'text-amber-600'}`}>{v.booked ? 'Booked' : 'Not booked yet'}</div>
                   </div>
                 </li>
@@ -139,7 +139,7 @@ export default function Weekend() {
         <section className="card p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-semibold text-slate-900">Extras ordered</h2>
-            <Link to="/portal/payments" className="text-sm font-medium text-rose-600 hover:underline print:hidden">Payments</Link>
+            <Link to="/portal/payments" className="text-sm font-medium text-rose-600 hover:underline print:hidden py-2 -my-2 px-2 -mx-2">Payments</Link>
           </div>
           {w.extras_ordered.length === 0 ? <p className="text-sm text-slate-500">No extras ordered yet. You can choose firewood, propane and more on your Final Details Form.</p> : (
             <ul className="divide-y divide-slate-100">

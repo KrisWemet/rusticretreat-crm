@@ -37,11 +37,15 @@ async function call(method, url, body, { raw = false, auth = true } = {}) {
   const res = await fetch(base + url, {
     method,
     body: body == null ? undefined : (isForm ? body : JSON.stringify(body)),
-    headers: { ...(body != null && !isForm ? { 'content-type': 'application/json' } : {}), ...(auth ? { authorization: staff } : {}) },
+    headers: { ...(body != null && !isForm ? { 'content-type': 'application/json' } : {}), ...(auth ? { authorization: typeof auth === 'string' ? auth : staff } : {}) },
   });
   if (raw) return { status: res.status, headers: res.headers, text: await res.text() };
   return { status: res.status, body: await res.json().catch(() => null) };
 }
+// A couple signed in to their portal (the portal switch is turned on only
+// around the calls that need it, as the rest of this file runs with it off).
+const asCouple = (id) => { db.prepare("UPDATE couples SET password_hash = 'x' WHERE id = ?").run(id); return 'Bearer ' + jwt.sign({ coupleId: id, email: 'c@test.invalid' }, process.env.JWT_SECRET); };
+async function withPortal(fn) { process.env.ENABLE_COUPLE_PORTAL = '1'; try { return await fn(); } finally { delete process.env.ENABLE_COUPLE_PORTAL; } }
 const couple = (f = {}) => {
   const v = { partner1_name: 'Ava Stone', partner2_name: 'Ben Lake', email: `c${Math.random()}@test.invalid`, status: 'booked', ...f };
   return db.prepare(`INSERT INTO couples (${Object.keys(v)}) VALUES (${Object.keys(v).map(() => '?')})`).run(...Object.values(v)).lastInsertRowid;
@@ -70,40 +74,45 @@ test('clock times are read however they are typed, and the night runs past midni
   assert.deepEqual(sorted, [5, 3, 2, 4, 1], 'undated first, then by day; 12:30 AM ends the night');
 });
 
-test('run of show: multi-day items, templates that land on the same day of another weekend', async () => {
+test('run of show: the couple builds it across the weekend; staff see it but cannot change it', async () => {
   const a = couple(), b = couple();
-  let r = await call('POST', `/api/timeline/couple/${a}`, { time: '15:30', title: 'Ceremony', day_date: '2027-08-14', location: 'Forest Clearing', assigned_to: 'Officiant', category: 'Ceremony' });
-  assert.equal(r.status, 201);
-  assert.equal(r.body.time, '3:30 PM', 'stored the way existing rows are');
-  await call('POST', `/api/timeline/couple/${a}`, { time: '8:00 AM', title: 'Check-in', day_date: '2027-08-13' });
-  r = await call('POST', `/api/timeline/couple/${a}`, { time: 'whenever', title: 'Bad' });
-  assert.equal(r.status, 400, 'an unreadable time cannot be put in order');
-  r = await call('POST', `/api/timeline/couple/${a}`, { time: '9:00', title: 'Bad day', day_date: '2027-13-40' });
-  assert.equal(r.status, 400);
-  r = await call('GET', `/api/timeline/couple/${a}`);
-  assert.deepEqual(r.body.map(i => i.title), ['Check-in', 'Ceremony']);
+  const t = asCouple(a);
+  await withPortal(async () => {
+    let r = await call('POST', '/api/timeline/portal', { time: '15:30', title: 'Ceremony', day_date: '2027-08-14', location: 'Forest Clearing', assigned_to: 'Officiant', category: 'Ceremony' }, { auth: t });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.time, '3:30 PM', 'stored the way existing rows are');
+    await call('POST', '/api/timeline/portal', { time: '8:00 AM', title: 'Check-in', day_date: '2027-08-13' }, { auth: t });
+    r = await call('POST', '/api/timeline/portal', { time: 'whenever', title: 'Bad' }, { auth: t });
+    assert.equal(r.status, 400, 'an unreadable time cannot be put in order');
+    r = await call('POST', '/api/timeline/portal', { time: '9:00', title: 'Bad day', day_date: '2027-13-40' }, { auth: t });
+    assert.equal(r.status, 400);
+  });
+  let r = await call('GET', `/api/timeline/couple/${a}`);
+  assert.deepEqual(r.body.map(i => i.title), ['Check-in', 'Ceremony'], 'staff see the couple’s schedule in order');
 
-  r = await call('POST', '/api/timeline/templates', { name: '3-Day standard', couple_id: a });
-  assert.equal(r.status, 201);
-  const tpl = r.body;
-  assert.deepEqual(tpl.items.map(i => [i.title, i.day_offset]), [['Check-in', 0], ['Ceremony', 1]]);
-  r = await call('POST', `/api/timeline/couple/${b}/apply-template`, { template_id: tpl.id, start_date: '2028-06-09' });
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.body.map(i => [i.title, i.day_date, i.time]), [['Check-in', '2028-06-09', '8:00 AM'], ['Ceremony', '2028-06-10', '3:30 PM']]);
-  r = await call('POST', `/api/timeline/couple/${b}/apply-template`, { template_id: tpl.id, start_date: '2028-06-09', replace: true });
-  assert.equal(r.body.length, 2, 'replace swaps rather than doubling up');
-  r = await call('DELETE', `/api/timeline/templates/${tpl.id}`);
-  assert.equal((await call('GET', '/api/timeline/templates')).body.length, 0);
+  // The schedule is the couple's: staff cannot add to it, change it or apply a template.
+  r = await call('POST', `/api/timeline/couple/${a}`, { time: '9:00 AM', title: 'Staff item', day_date: '2027-08-13' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.view_only, true);
+  const item = (await call('GET', `/api/timeline/couple/${a}`)).body[0];
+  assert.equal((await call('PUT', `/api/timeline/${item.id}`, { title: 'Changed' })).status, 403);
+  assert.equal((await call('DELETE', `/api/timeline/${item.id}`)).status, 403);
+  assert.equal((await call('POST', `/api/timeline/couple/${b}/apply-template`, { template_id: 1, start_date: '2028-06-09' })).status, 403);
+  assert.equal((await call('GET', `/api/timeline/couple/${a}`)).body.length, 2, 'nothing changed');
 });
 
-test('guest list: CSV import maps common headers, skips repeats, and the export is spreadsheet-safe', async () => {
+test('guest list: the couple imports a CSV (common headers, repeats skipped); staff export it but cannot change it', async () => {
   const c = couple();
+  const t = asCouple(c);
+  assert.equal((await call('POST', `/api/guests/couple/${c}/import`, { csv: 'Name\r\nAl\r\n' })).status, 403, 'staff cannot import into the couple’s list');
+  assert.equal((await call('POST', `/api/guests/couple/${c}`, { first_name: 'Al', last_name: 'B' })).status, 403, 'or add to it');
+  const imp = (body) => withPortal(() => call('POST', '/api/guests/portal/import', body, { auth: t }));
   const csv = 'Name,Email,RSVP,Meal,Dietary,Plus One,Household\r\n'
     + '"Lee, Jr Sam",sam@x.test,Yes,Beef,,yes,Lee family\r\n'
     + 'Grandma,,no,,,,\r\n'
     + '=HYPERLINK("http://bad"),,,,,,\r\n'
     + ',,,,,,\r\n';
-  let r = await call('POST', `/api/guests/couple/${c}/import`, { csv });
+  let r = await imp({ csv });
   assert.equal(r.status, 200);
   assert.equal(r.body.added, 3);
   const sam = r.body.guests.find(g => g.email === 'sam@x.test');
@@ -112,9 +121,12 @@ test('guest list: CSV import maps common headers, skips repeats, and the export 
   assert.equal(sam.plus_one, 1);
   assert.equal(sam.party, 'Lee family');
   assert.equal(r.body.guests.find(g => g.first_name === 'Grandma').rsvp_status, 'declined');
-  r = await call('POST', `/api/guests/couple/${c}/import`, { csv });
+  r = await imp({ csv });
   assert.equal(r.body.added, 0, 'importing the same file twice adds nobody');
-  r = await call('POST', `/api/guests/couple/${c}/import`, { csv: 'Email\r\na@b.c\r\n' });
+  const g = r.body.guests[0];
+  assert.equal((await call('PUT', `/api/guests/${g.id}`, { rsvp_status: 'declined' })).status, 403, 'staff cannot change a guest');
+  assert.equal((await call('DELETE', `/api/guests/${g.id}`)).status, 403, 'or remove one');
+  r = await imp({ csv: 'Email\r\na@b.c\r\n' });
   assert.equal(r.status, 400, 'a file with no name column is refused with a reason');
   const out = await call('GET', `/api/guests/couple/${c}/export`, null, { raw: true });
   assert.equal(out.status, 200);
@@ -204,7 +216,7 @@ test('event order: gathers the weekend and leaves money off the vendor copy', as
   db.prepare("INSERT INTO invoices (couple_id, description, amount, due_date, paid) VALUES (?, 'Balance', 3000, '2027-05-01', 0)").run(c);
   db.prepare("INSERT INTO vendors (couple_id, vendor_type, business_name, booked, arrival_time) VALUES (?, 'Music/DJ', 'DJ Night', 0, 'Sat 4 PM')").run(c);
   db.prepare("INSERT INTO guests (couple_id, first_name, last_name, rsvp_status, plus_one, meal_preference, dietary_restrictions) VALUES (?, 'Cy', 'Three', 'accepted', 1, 'Fish', 'Nut allergy')").run(c);
-  await call('POST', `/api/timeline/couple/${c}`, { time: '3:30 PM', title: 'Ceremony <b>', day_date: '2027-08-14' });
+  db.prepare("INSERT INTO timeline_events (couple_id, time, title, day_date, added_by) VALUES (?, '3:30 PM', 'Ceremony <b>', '2027-08-14', 'couple')").run(c);
   const contract = db.prepare("INSERT INTO contracts (couple_id, title, content, status, template_key) VALUES (?, 'Agreement', '-', 'signed', 'rental-agreement-2027')").run(c).lastInsertRowid;
   for (const [k, v] of [['onsite1_name', 'Mia'], ['onsite1_phone', '780-555-0101'], ['setup_date', '2027-08-13'], ['setup_time', '08:00']]) {
     db.prepare("INSERT INTO contract_field_values (contract_id, field_key, value, filled_by) VALUES (?, ?, ?, 'venue')").run(contract, k, v);

@@ -146,4 +146,22 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-module.exports = { authenticateToken, authenticateCouple, authenticateAny, requireAdmin, JWT_SECRET };
+// The couple portal is the couple's own space (owner, Nov 2026): staff can
+// see what a couple plans there (budget, checklist, guests, vendors, schedule,
+// plans and notes) but cannot change any of it. Writes to those take a couple
+// login; a staff login gets this answer instead.
+const VIEW_ONLY = "This is the couple's to change in their wedding portal. Staff can view it but not edit it.";
+function coupleOnly(req, res, next) {
+  const token = (req.headers['authorization'] || '').split(' ')[1];
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET);
+      if (!decoded.coupleId) return res.status(403).json({ error: VIEW_ONLY, view_only: true });
+    } catch (_) { /* authenticateCouple answers bad tokens */ }
+  }
+  // Handlers written for authenticateAny read req.auth.coupleId.
+  authenticateCouple(req, res, () => { req.auth = { ...req.couple }; next(); });
+}
+const staffViewOnly = (req, res) => res.status(403).json({ error: VIEW_ONLY, view_only: true });
+
+module.exports = { authenticateToken, authenticateCouple, authenticateAny, requireAdmin, coupleOnly, staffViewOnly, VIEW_ONLY, JWT_SECRET };

@@ -98,11 +98,12 @@ test('the weekend schedule is one plan: couples add, change and remove items; lo
   assert.equal(first.items[0].title, 'Ceremony');
   const ceremony = first.items[0].id;
 
-  // Staff add check-in and lock it.
-  const checkIn = await call('POST', `/api/timeline/couple/${id}`, { day_date: '2031-07-04', time: '12:00 PM', title: 'Check-in', locked: true }, staff);
-  assert.equal(checkIn.status, 201);
-  assert.equal(checkIn.body.locked, 1);
-  assert.equal(checkIn.body.added_by, 'Shannon');
+  // A check-in the venue locked before staff became view-only (owner, Nov
+  // 2026) stays locked. Staff can no longer add to the schedule.
+  const checkIn = { body: { id: db.prepare("INSERT INTO timeline_events (couple_id, day_date, time, title, locked, added_by) VALUES (?, '2031-07-04', '12:00 PM', 'Check-in', 1, 'Shannon')").run(id).lastInsertRowid } };
+  const staffAdd = await call('POST', `/api/timeline/couple/${id}`, { day_date: '2031-07-04', time: '1:00 PM', title: 'Staff item' }, staff);
+  assert.equal(staffAdd.status, 403);
+  assert.match(staffAdd.body.error, /couple's to change/);
 
   // The couple adds their own item, then changes it, and moves the ceremony.
   const brunch = await call('POST', '/api/timeline/portal', { day_date: '2031-07-06', time: '10:00 AM', title: 'Farewell brunch', location: 'Lodge' }, t);
@@ -131,26 +132,13 @@ test('the weekend schedule is one plan: couples add, change and remove items; lo
   assert.equal((await call('PUT', `/api/timeline/${theirs}`, { title: 'Mine now' }, t)).status, 403);
   assert.equal((await call('DELETE', `/api/timeline/${theirs}`, null, t)).status, 403);
 
-  // Staff can still change a locked item, and unlock it.
-  assert.equal((await call('PUT', `/api/timeline/${checkIn.body.id}`, { time: '1:00 PM', locked: false }, staff)).body.locked, 0);
-
-  // A template saved from this schedule is the venue's standard: the couple's
-  // own items are left out and locks are kept. Replacing from a template
-  // never deletes what the couple added.
+  // Staff view the schedule but cannot change, unlock, remove or replace it.
+  assert.equal((await call('PUT', `/api/timeline/${checkIn.body.id}`, { time: '1:00 PM', locked: false }, staff)).status, 403);
+  assert.equal((await call('PUT', `/api/timeline/${brunch.body.id}`, { title: 'Staff edit' }, staff)).status, 403);
+  assert.equal((await call('DELETE', `/api/timeline/${brunch.body.id}`, null, staff)).status, 403);
+  assert.equal((await call('POST', `/api/timeline/couple/${id}/apply-template`, { template_id: 1, start_date: '2031-07-04', replace: true }, staff)).status, 403);
+  assert.ok((await call('GET', `/api/timeline/couple/${id}`, null, staff)).body.some(i => i.title === 'Farewell brunch'), 'staff can still see it');
   const keep = await call('POST', '/api/timeline/portal', { day_date: '2031-07-05', time: '2:30 PM', title: 'First look by the creek' }, t);
-  const tpl = await call('POST', '/api/timeline/templates', { name: 'Standard weekend', couple_id: id }, staff);
-  assert.equal(tpl.status, 201);
-  assert.ok(!tpl.body.items.some(i => i.title === 'Farewell brunch' || i.title === 'First look by the creek'));
-  assert.equal(tpl.body.items.find(i => i.title === 'Check-in').locked, undefined, 'unlocked above, so saved unlocked');
-  await call('PUT', `/api/timeline/${checkIn.body.id}`, { locked: true }, staff);
-  const tpl2 = await call('POST', '/api/timeline/templates', { name: 'Standard weekend 2', couple_id: id }, staff);
-  assert.equal(tpl2.body.items.find(i => i.title === 'Check-in').locked, true);
-  const applied = await call('POST', `/api/timeline/couple/${id}/apply-template`, { template_id: tpl2.body.id, start_date: '2031-07-04', replace: true }, staff);
-  assert.equal(applied.status, 200);
-  const titles = applied.body.map(i => i.title);
-  assert.ok(titles.includes('First look by the creek') && titles.includes('Farewell brunch'), 'couple items kept');
-  assert.equal(titles.filter(x => x === 'Check-in').length, 1, 'venue items replaced, not doubled');
-  assert.equal(applied.body.find(i => i.title === 'Check-in').locked, 1, 'lock carried by the template');
   await call('DELETE', `/api/timeline/${keep.body.id}`, null, t);
 
   // The couple removes their brunch; every couple change is on the activity record.
@@ -186,21 +174,22 @@ test('"Our weekend" snapshot and the couple\'s plans and notes, shared with staf
   w = (await call('GET', '/api/portal/weekend', null, t)).body;
   assert.deepEqual(w.guests, { guests: 112, campers: 40, tents: 12, rvs: 3, final: true });
 
-  // Notes: the couple writes, staff read and edit the same text.
+  // Notes: the couple writes, staff read (and cannot edit).
   const saved = await call('PUT', '/api/portal/notes', { text: 'First look by the creek at 2.\nGrandma needs a chair at the ceremony.' }, t);
   assert.equal(saved.status, 200);
   assert.equal(saved.body.updated_by, 'couple');
   const staffView = (await call('GET', `/api/portal/notes/${id}`, null, staff)).body;
   assert.match(staffView.text, /Grandma needs a chair/);
-  assert.equal((await call('PUT', `/api/portal/notes/${id}`, { text: staffView.text + '\nVenue: chair set out.' }, staff)).body.updated_by, 'Shannon');
-  // A save started from an older version is refused, with the newer text.
+  assert.equal((await call('PUT', `/api/portal/notes/${id}`, { text: staffView.text + '\nVenue: chair set out.' }, staff)).status, 403, 'staff cannot edit the couple’s notes');
+  // A save started from an older version is refused, with the newer text
+  // (the couple's two partners editing on two phones).
+  await call('PUT', '/api/portal/notes', { text: staffView.text + '\nLanterns on the path.' }, t);
   const stale = await call('PUT', '/api/portal/notes', { text: 'overwrite', base_updated_at: '2000-01-01 00:00:00' }, t);
   assert.equal(stale.status, 409);
-  assert.match(stale.body.current.text, /Venue: chair set out/);
-  assert.equal((await call('GET', '/api/portal/notes', null, t)).body.updated_by, 'Shannon');
+  assert.match(stale.body.current.text, /Lanterns on the path/);
   w = (await call('GET', '/api/portal/weekend', null, t)).body;
-  assert.match(w.notes.text, /Venue: chair set out\./);
-  assert.equal(w.notes.updated_by, 'Shannon');
+  assert.match(w.notes.text, /Lanterns on the path\./);
+  assert.equal(w.notes.updated_by, 'couple');
   assert.equal((await call('GET', `/api/portal/notes/${id}`)).status, 401, 'staff route needs a staff login');
   assert.equal((await call('PUT', `/api/portal/notes/${id}`, { text: 'x' }, t)).status, 403, 'a couple cannot use the staff route');
 

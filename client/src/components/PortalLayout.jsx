@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { Outlet, Navigate } from 'react-router-dom'
+import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { Bars3Icon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
-import PortalSidebar from './PortalSidebar'
+import PortalSidebar, { navItems } from './PortalSidebar'
 
 export default function PortalLayout() {
   const { couple, loading } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
+  // The phone header names the page you are on.
+  const { pathname } = useLocation()
+  const here = navItems.find(n => pathname.startsWith(n.to))?.label || 'Your Wedding'
 
   if (loading) {
     return (
@@ -40,11 +43,11 @@ export default function PortalLayout() {
           <button
             onClick={() => setNavOpen(true)}
             aria-label="Open menu"
-            className="p-1.5 -ml-1.5 rounded-lg text-slate-600 hover:bg-rose-50"
+            className="p-2.5 -ml-2.5 rounded-lg text-slate-600 hover:bg-rose-50"
           >
             <Bars3Icon className="w-6 h-6" />
           </button>
-          <span className="font-semibold text-slate-800 text-sm">Your Wedding</span>
+          <span className="font-semibold text-slate-800 text-base">{here}</span>
         </header>
         <main className="flex-1 overflow-y-auto">
           <Outlet />

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken, authenticateCouple, authenticateAny } = require('../middleware/auth');
+const { authenticateToken, authenticateCouple, coupleOnly, staffViewOnly } = require('../middleware/auth');
 const { parseCsv, sendCsv } = require('../services/planning');
 
 const RSVP = ['pending', 'accepted', 'declined'];
@@ -40,12 +40,7 @@ router.get('/couple/:coupleId', authenticateToken, (req, res) => {
   res.json(listFor(req.params.coupleId));
 });
 
-router.post('/couple/:coupleId', authenticateToken, (req, res) => {
-  if (!db.prepare('SELECT 1 FROM couples WHERE id = ?').get(req.params.coupleId)) return res.status(404).json({ error: 'Couple not found' });
-  const { value, error } = readGuest(req.body);
-  if (error) return res.status(400).json({ error });
-  res.status(201).json(insertGuest(req.params.coupleId, value));
-});
+router.post('/couple/:coupleId', authenticateToken, staffViewOnly);
 
 // Header names people actually use in a guest-list spreadsheet, mapped to ours.
 const HEADERS = {
@@ -74,8 +69,11 @@ const truthy = (v) => ['yes', 'y', 'true', '1', 'x'].includes(String(v || '').tr
 // Paste or upload a spreadsheet saved as CSV. The first row must name the
 // columns; "Name" alone is split into first and last. Rows already on the list
 // (same name and email) are skipped, so importing the same file twice is safe.
-router.post('/couple/:coupleId/import', authenticateToken, (req, res) => {
-  if (!db.prepare('SELECT 1 FROM couples WHERE id = ?').get(req.params.coupleId)) return res.status(404).json({ error: 'Couple not found' });
+router.post('/couple/:coupleId/import', authenticateToken, staffViewOnly);
+
+// The couple imports their own guest list from a spreadsheet saved as CSV.
+router.post('/portal/import', authenticateCouple, (req, res) => {
+  const coupleId = req.couple.coupleId;
   const rows = parseCsv(req.body.csv);
   if (rows.length < 2) return res.status(400).json({ error: 'The file needs a header row and at least one guest' });
   if (rows.length > 1001) return res.status(400).json({ error: 'That is more than 1,000 guests — split the file and try again' });
@@ -88,7 +86,7 @@ router.post('/couple/:coupleId/import', authenticateToken, (req, res) => {
   if (col.first_name == null && col.name == null) {
     return res.status(400).json({ error: 'Could not find a "First Name" (or "Name") column in the first row' });
   }
-  const existing = new Set(listFor(req.params.coupleId).map(g => `${g.first_name}|${g.last_name}|${g.email || ''}`.toLowerCase()));
+  const existing = new Set(listFor(coupleId).map(g => `${g.first_name}|${g.last_name}|${g.email || ''}`.toLowerCase()));
   let added = 0; const skipped = [];
   db.transaction(() => {
     rows.slice(1).forEach((r, idx) => {
@@ -108,12 +106,13 @@ router.post('/couple/:coupleId/import', authenticateToken, (req, res) => {
       const key = `${value.first_name}|${value.last_name}|${value.email || ''}`.toLowerCase();
       if (existing.has(key)) { skipped.push({ row: idx + 2, reason: 'Already on the list' }); return; }
       existing.add(key);
-      insertGuest(req.params.coupleId, value);
+      insertGuest(coupleId, value);
       added++;
     });
   })();
-  res.json({ added, skipped, guests: listFor(req.params.coupleId) });
+  res.json({ added, skipped, guests: listFor(coupleId) });
 });
+
 
 router.get('/couple/:coupleId/export', authenticateToken, (req, res) => {
   const couple = db.prepare('SELECT partner1_name, partner2_name FROM couples WHERE id = ?').get(req.params.coupleId);
@@ -141,8 +140,8 @@ router.post('/portal', authenticateCouple, (req, res) => {
   res.status(201).json(insertGuest(req.couple.coupleId, value));
 });
 
-// ── Either side, each limited to its own couple ──────────────────────────────
-router.put('/:id', authenticateAny, (req, res) => {
+// ── The couple only (staff view the list but do not change it) ───────────────
+router.put('/:id', coupleOnly, (req, res) => {
   const guest = db.prepare('SELECT * FROM guests WHERE id = ?').get(req.params.id);
   if (!guest) return res.status(404).json({ error: 'Guest not found' });
   if (req.auth.coupleId && req.auth.coupleId !== guest.couple_id) {
@@ -159,7 +158,7 @@ router.put('/:id', authenticateAny, (req, res) => {
   res.json(db.prepare('SELECT * FROM guests WHERE id = ?').get(req.params.id));
 });
 
-router.delete('/:id', authenticateAny, (req, res) => {
+router.delete('/:id', coupleOnly, (req, res) => {
   const guest = db.prepare('SELECT * FROM guests WHERE id = ?').get(req.params.id);
   if (!guest) return res.status(404).json({ error: 'Guest not found' });
   if (req.auth.coupleId && req.auth.coupleId !== guest.couple_id) {

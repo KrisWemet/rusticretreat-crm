@@ -19,6 +19,11 @@
   * {
     box-sizing: border-box;
   }
+  /* iPhones zoom the whole page into any text box smaller than 16px when it is
+     tapped, and couples use the portal on their phones. Phones only. */
+  @media (max-width: 639px) {
+    input, select, textarea { font-size: 16px !important; }
+  }
 }
 
 @layer components {

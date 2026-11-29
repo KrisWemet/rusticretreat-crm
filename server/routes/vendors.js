@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken, authenticateCouple, authenticateAny } = require('../middleware/auth');
+const { authenticateToken, authenticateCouple, coupleOnly, staffViewOnly } = require('../middleware/auth');
 
 // Admin: Get all vendors (global directory or for couple)
 router.get('/', authenticateToken, (req, res) => {
@@ -32,37 +32,24 @@ router.get('/portal', authenticateCouple, (req, res) => {
 
 // Portal: Add vendor
 router.post('/portal', authenticateCouple, (req, res) => {
-  const { vendor_type, business_name, contact_name, phone, email, website, notes, booked } = req.body;
-  if (!vendor_type || !business_name) return res.status(400).json({ error: 'Vendor type and business name required' });
-
-  const result = db.prepare(`
-    INSERT INTO vendors (couple_id, vendor_type, business_name, contact_name, phone, email, website, notes, booked)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(req.couple.coupleId, vendor_type, business_name, contact_name || null, phone || null,
-    email || null, website || null, notes || null, booked ? 1 : 0);
-
-  const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(vendor);
-});
-
-// Admin: Add vendor for couple
-router.post('/couple/:coupleId', authenticateToken, (req, res) => {
   const { vendor_type, business_name, contact_name, phone, email, website, notes, booked, arrival_time } = req.body;
   if (!vendor_type || !business_name) return res.status(400).json({ error: 'Vendor type and business name required' });
-  if (!db.prepare('SELECT 1 FROM couples WHERE id = ?').get(req.params.coupleId)) return res.status(404).json({ error: 'Couple not found' });
 
   const result = db.prepare(`
     INSERT INTO vendors (couple_id, vendor_type, business_name, contact_name, phone, email, website, notes, booked, arrival_time)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(req.params.coupleId, vendor_type, business_name, contact_name || null, phone || null,
+  `).run(req.couple.coupleId, vendor_type, business_name, contact_name || null, phone || null,
     email || null, website || null, notes || null, booked ? 1 : 0, arrival_time || null);
 
   const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(vendor);
 });
 
+// Admin: Add vendor for couple
+router.post('/couple/:coupleId', authenticateToken, staffViewOnly);
+
 // Update vendor
-router.put('/:id', authenticateAny, (req, res) => {
+router.put('/:id', coupleOnly, (req, res) => {
   const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(req.params.id);
   if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
 
@@ -95,7 +82,7 @@ router.put('/:id', authenticateAny, (req, res) => {
 });
 
 // Delete vendor (both admin and couple, couple limited to own vendors)
-router.delete('/:id', authenticateAny, (req, res) => {
+router.delete('/:id', coupleOnly, (req, res) => {
   const vendor = db.prepare('SELECT * FROM vendors WHERE id = ?').get(req.params.id);
   if (!vendor) return res.status(404).json({ error: 'Vendor not found' });
 

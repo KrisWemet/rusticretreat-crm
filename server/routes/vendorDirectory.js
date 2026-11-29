@@ -76,18 +76,8 @@ router.delete('/:id', authenticateToken, (req, res) => {
 });
 
 // Put a directory vendor on a couple's vendor list.
-router.post('/:id/assign', authenticateToken, (req, res) => {
-  const d = db.prepare('SELECT * FROM vendor_directory WHERE id = ?').get(req.params.id);
-  if (!d) return res.status(404).json({ error: 'Vendor not found' });
-  const couple = db.prepare('SELECT id FROM couples WHERE id = ?').get(req.body.couple_id);
-  if (!couple) return res.status(404).json({ error: 'Couple not found' });
-  if (db.prepare('SELECT 1 FROM vendors WHERE couple_id = ? AND directory_id = ?').get(couple.id, d.id)) {
-    return res.status(409).json({ error: `${d.business_name} is already on this couple’s vendor list` });
-  }
-  const r = db.prepare(`INSERT INTO vendors (couple_id, vendor_type, business_name, contact_name, phone, email, website, notes, booked, directory_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, ?)`).run(couple.id, d.category, d.business_name, d.contact_name, d.phone, d.email, d.website, d.id);
-  res.status(201).json(db.prepare('SELECT * FROM vendors WHERE id = ?').get(r.lastInsertRowid));
-});
+// Staff no longer add vendors to a couple's list: the list is the couple's.
+router.post('/:id/assign', authenticateToken, require('../middleware/auth').staffViewOnly);
 
 module.exports = router;
 module.exports.CATEGORIES = CATEGORIES;

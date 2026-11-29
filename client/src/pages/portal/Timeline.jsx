@@ -81,7 +81,7 @@ export default function Timeline() {
   const dayOptions = [...new Set([...stayDays, ...(form.day_date ? [form.day_date] : [])])]
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-3xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title">Your weekend schedule</h1>
@@ -101,7 +101,7 @@ export default function Timeline() {
         <div key={d.day || 'none'} className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 py-3 bg-rose-50/60 border-b border-rose-100">
             <h2 className="font-semibold text-slate-900">{d.day ? dayLabel(d.day) : 'Day not set yet'}</h2>
-            <button className="text-xs font-medium text-rose-600 hover:underline" onClick={() => openNew(d.day)}>+ Add to this day</button>
+            <button className="text-sm sm:text-xs font-medium text-rose-600 hover:underline py-2 -my-2 px-2 -mx-2" onClick={() => openNew(d.day)}>+ Add to this day</button>
           </div>
           {d.items.length === 0 ? <p className="px-5 py-4 text-sm text-slate-400">Nothing planned yet.</p> : (
             <ol className="divide-y divide-slate-100">
@@ -122,8 +122,8 @@ export default function Timeline() {
                   </div>
                   {!it.locked && (
                     <div className="flex items-start gap-1">
-                      <button className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" onClick={() => openEdit(it)} aria-label={`Edit ${it.title}`}><PencilIcon className="w-4 h-4" /></button>
-                      <button className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" onClick={() => remove(it)} aria-label={`Remove ${it.title}`}><TrashIcon className="w-4 h-4" /></button>
+                      <button className="p-2.5 sm:p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" onClick={() => openEdit(it)} aria-label={`Edit ${it.title}`}><PencilIcon className="w-4 h-4" /></button>
+                      <button className="p-2.5 sm:p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg" onClick={() => remove(it)} aria-label={`Remove ${it.title}`}><TrashIcon className="w-4 h-4" /></button>
                     </div>
                   )}
                 </li>

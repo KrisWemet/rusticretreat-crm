@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, authenticateCouple } = require('../middleware/auth');
 const { logActivity } = require('../services/activity');
 
 // Files kept on a couple's record: their AGLC licence, vendor insurance
@@ -55,6 +55,31 @@ router.post('/couple/:coupleId', authenticateToken, (req, res) => upload(req, re
       req.file.buffer, req.user?.name || req.user?.email || null);
   res.status(201).json(db.prepare(`SELECT ${COLUMNS} FROM couple_files WHERE id = ?`).get(r.lastInsertRowid));
 }));
+
+// The couple sends the venue a file from their portal: the event liability
+// insurance the agreement asks for (Section 7.4), an AGLC licence, a layout.
+// It lands on their record like a staff upload, marked as theirs and visible to
+// them, and the venue is emailed.
+router.post('/portal', authenticateCouple, (req, res) => upload(req, res, (err) => {
+  if (err) {
+    const msg = err.code === 'LIMIT_FILE_SIZE' ? 'That file is over 15 MB. Save a smaller copy and try again.'
+      : err.code === 'BAD_TYPE' ? 'That file type isn’t supported. Upload a PDF, photo, Word, Excel, CSV or text file.'
+      : 'The upload could not be read.';
+    return res.status(400).json({ error: msg });
+  }
+  const couple = db.prepare('SELECT id, partner1_name, partner2_name FROM couples WHERE id = ?').get(req.couple.coupleId);
+  if (!couple) return res.status(404).json({ error: 'Couple not found' });
+  if (!req.file) return res.status(400).json({ error: 'Choose a file to upload' });
+  const category = CATEGORIES.includes(req.body?.category) ? req.body.category : 'Other';
+  const filename = String(req.file.originalname || 'file').slice(0, 200);
+  const r = db.prepare(`INSERT INTO couple_files (couple_id, filename, mime_type, size, category, data, uploaded_by, shared_with_couple)
+    VALUES (?, ?, ?, ?, ?, ?, 'couple', 1)`).run(couple.id, filename, req.file.mimetype, req.file.size, category, req.file.buffer);
+  const names = `${couple.partner1_name} & ${couple.partner2_name}`;
+  Promise.resolve(require('../services/email').sendCoupleUploadAdmin({ coupleId: couple.id, coupleNames: names, filename, category })).catch(() => {});
+  res.status(201).json(db.prepare(`SELECT ${COLUMNS} FROM couple_files WHERE id = ?`).get(r.lastInsertRowid));
+}));
+
+router.get('/portal/categories', authenticateCouple, (req, res) => res.json(CATEGORIES));
 
 router.get('/:id', authenticateToken, (req, res) => {
   const f = db.prepare('SELECT * FROM couple_files WHERE id = ?').get(req.params.id);

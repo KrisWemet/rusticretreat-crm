@@ -31,7 +31,7 @@ export default function PortalMessages() {
   }
 
   return (
-    <div className="p-6 flex flex-col max-w-4xl" style={{ height: 'calc(100vh - 0px)' }}>
+    <div className="p-4 sm:p-6 flex flex-col max-w-4xl" style={{ height: 'calc(100vh - 0px)' }}>
       <div className="flex items-center justify-between mb-5 flex-shrink-0">
         <div>
           <h1 className="page-title">Messages</h1>
