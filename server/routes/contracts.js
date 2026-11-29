@@ -258,7 +258,7 @@ router.post('/', authenticateToken, (req, res) => {
       package_name || null, total_price || null,
     );
     // Seed the client-detail fields the venue fills in. The CRM already holds
-    // these from the enquiry, and retyping a couple's own email into their
+    // these from the inquiry, and retyping a couple's own email into their
     // contract is both wasted work and a chance to get the signing address
     // wrong. Only non-empty values are written, so nothing overwrites a real
     // answer with a blank.

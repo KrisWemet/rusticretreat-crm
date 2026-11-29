@@ -202,7 +202,9 @@ const BOOKING_VERSION = 3;
 
 const SYSTEM_FORMS = {
   'website-enquiry': {
-    title: 'Website enquiry (contact page)',
+    title: 'Website inquiry (contact page)',
+    // Bumped so the live form's stored title is rewritten ("enquiry" → "inquiry").
+    version: 1,
     description: 'Filled in automatically from the "Book a Venue Tour" form on rusticretreatalberta.ca.',
     fields: [
       ['partner1FirstName', 'Partner 1 first name'], ['partner1LastName', 'Partner 1 last name'],
@@ -326,7 +328,7 @@ function bookingQuestionnaireFor(coupleId) {
 }
 
 // File one website submission as a completed assignment for the couple. Every
-// submission is its own assignment, so repeat enquiries keep their history.
+// submission is its own assignment, so repeat inquiries keep their history.
 function recordSystemSubmission(key, coupleId, values, extraFields = []) {
   const { form, fieldIds } = ensureSystemForm(key, extraFields);
   const id = db.prepare(`INSERT INTO form_assignments (form_id, couple_id, status, submitted_at, filled_by, updated_at)

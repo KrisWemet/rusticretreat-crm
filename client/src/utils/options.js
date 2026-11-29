@@ -1,6 +1,6 @@
 // Choices shared by admin forms, so staff pick from a list instead of typing.
 
-// Same list the public enquiry form offers, so Analytics groups them together.
+// Same list the public inquiry form offers, so Analytics groups them together.
 export const REFERRAL_SOURCES = [
   'Google Search',
   'Instagram / Social Media',
@@ -16,7 +16,7 @@ export const RECEPTION_SPACES = ['Clear-Top Gazebo', 'Forest Clearing', 'Meadow'
 
 // Common follow-ups, offered as suggestions for a task's title.
 export const TASK_TITLES = [
-  'Follow up on enquiry',
+  'Follow up on inquiry',
   'Follow up after tour',
   'Send proposal',
   'Send contract for signing',

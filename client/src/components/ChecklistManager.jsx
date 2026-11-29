@@ -6,11 +6,11 @@ import Modal from './ui/Modal'
 import Input, { Select } from './ui/Input'
 
 // Checklist templates: to-dos timed from a date on the couple's record
-// (check-in, check-out, the day they booked or enquired). Applying one turns
-// it into real tasks; set one to apply by itself on enquiry or on booking.
+// (check-in, check-out, the day they booked or inquired). Applying one turns
+// it into real tasks; set one to apply by itself on inquiry or on booking.
 // Tasks only ever remind staff — nothing here emails a couple.
 
-const AUTO = { none: 'Only when I apply it', on_enquiry: 'Automatically for each new enquiry', on_booking: 'Automatically when a couple books' }
+const AUTO = { none: 'Only when I apply it', on_enquiry: 'Automatically for each new inquiry', on_booking: 'Automatically when a couple books' }
 const toRow = (it) => ({ ...it, days: Math.abs(it.offset_days || 0), when: (it.offset_days || 0) < 0 ? 'before' : (it.offset_days || 0) > 0 ? 'after' : 'on' })
 const fromRow = (r) => ({ ...r, offset_days: r.when === 'on' ? 0 : (r.when === 'before' ? -1 : 1) * Math.abs(Number(r.days) || 0) })
 

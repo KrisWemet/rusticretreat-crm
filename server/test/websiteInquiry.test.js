@@ -12,7 +12,7 @@ process.env.NODE_ENV = 'test';
 
 const express = require('express');
 const db = require('../db');
-const { parseWeddingDate } = require('../services/websiteEnquiry');
+const { parseWeddingDate } = require('../services/websiteInquiry');
 
 const app = express();
 app.use(express.json());
@@ -41,7 +41,7 @@ test('wedding dates are read only when they are unambiguous', () => {
   assert.equal(parseWeddingDate('February 30, 2027'), null);
 });
 
-test('a website enquiry becomes an inquiry client with a follow-up task and a tour request', async () => {
+test('a website inquiry becomes an inquiry client with a follow-up task and a tour request', async () => {
   const r = await send(form);
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const c = db.prepare("SELECT * FROM couples WHERE email = 'riley.hart@test.invalid'").get();
@@ -53,14 +53,14 @@ test('a website enquiry becomes an inquiry client with a follow-up task and a to
   assert.equal(c.guest_count, 80, 'the guest count is saved, not only noted');
   assert.match(c.notes, /Forest ceremony please/);
   const task = db.prepare('SELECT * FROM tasks WHERE couple_id = ?').get(c.id);
-  assert.equal(task.title, 'Follow up on website enquiry and book their tour');
+  assert.equal(task.title, 'Follow up on website inquiry and book their tour');
   assert.equal(task.priority, 'high');
   const tour = db.prepare('SELECT * FROM tours WHERE couple_id = ?').get(c.id);
   assert.equal(tour.status, 'requested');
   assert.match(tour.notes, /Oct 4 or Oct 11/);
 });
 
-test('a repeat enquiry adds to the same client instead of making a duplicate', async () => {
+test('a repeat inquiry adds to the same client instead of making a duplicate', async () => {
   const r = await send({ ...form, email: 'riley.hart@test.invalid', tourDates: '', message: 'Second note' });
   assert.equal(r.status, 201);
   const rows = db.prepare("SELECT * FROM couples WHERE LOWER(email) = 'riley.hart@test.invalid'").all();
@@ -68,21 +68,21 @@ test('a repeat enquiry adds to the same client instead of making a duplicate', a
   assert.match(rows[0].notes, /Forest ceremony please[\s\S]*Second note/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM tasks WHERE couple_id = ?').get(rows[0].id).n, 2);
   const tours = db.prepare('SELECT * FROM tours WHERE couple_id = ?').all(rows[0].id);
-  assert.equal(tours.length, 1, 'a repeat enquiry reuses the open tour request');
+  assert.equal(tours.length, 1, 'a repeat inquiry reuses the open tour request');
   assert.match(tours[0].notes, /Oct 4 or Oct 11\nRequested on the website; no dates suggested yet\./);
 });
 
-test('an enquiry without tour dates is still a requested tour', async () => {
+test('an inquiry without tour dates is still a requested tour', async () => {
   const r = await send({ ...form, email: 'nodates@test.invalid', tourDates: '' });
   assert.equal(r.status, 201);
   const c = db.prepare("SELECT id FROM couples WHERE email = 'nodates@test.invalid'").get();
   const tour = db.prepare('SELECT * FROM tours WHERE couple_id = ?').get(c.id);
   assert.equal(tour.status, 'requested');
   assert.equal(tour.notes, 'Requested on the website; no dates suggested yet.');
-  assert.equal(db.prepare('SELECT title FROM tasks WHERE couple_id = ?').get(c.id).title, 'Follow up on website enquiry and book their tour');
+  assert.equal(db.prepare('SELECT title FROM tasks WHERE couple_id = ?').get(c.id).title, 'Follow up on website inquiry and book their tour');
 });
 
-test('once the tour is done, a new enquiry opens a new tour request', async () => {
+test('once the tour is done, a new inquiry opens a new tour request', async () => {
   const c = db.prepare("SELECT id FROM couples WHERE email = 'nodates@test.invalid'").get();
   db.prepare("UPDATE tours SET status = 'completed' WHERE couple_id = ?").run(c.id);
   await send({ ...form, email: 'nodates@test.invalid', tourDates: 'Any Saturday in May' });
@@ -101,7 +101,7 @@ test('bots that fill the hidden field are ignored, and bad input is refused', as
 });
 
 // ── Booking requests (2026 / 2027 booking-request pages) ─────────────────────
-const { parseDayFirst } = require('../services/websiteEnquiry');
+const { parseDayFirst } = require('../services/websiteInquiry');
 const sendBooking = (fields) => fetch(`${base}/api/inquire/booking-request`, { method: 'POST', body: new URLSearchParams(fields) })
   .then(async r => ({ status: r.status, body: await r.json() }));
 const booking = {
@@ -148,7 +148,7 @@ test('a booking request saves the guest count and the stay they asked for', () =
 });
 
 test('guest counts are read from free text', () => {
-  const { parseGuestCount } = require('../services/websiteEnquiry');
+  const { parseGuestCount } = require('../services/websiteInquiry');
   assert.equal(parseGuestCount('80'), 80);
   assert.equal(parseGuestCount('about 80 people'), 80);
   assert.equal(parseGuestCount('70-80'), 80);

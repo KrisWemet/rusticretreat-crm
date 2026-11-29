@@ -43,7 +43,7 @@ if (!configured && process.env.NODE_ENV === 'production') {
 
 // ── Phone numbers ────────────────────────────────────────────────────────────
 // Numbers reach us three ways — typed into the CRM by staff, typed into the
-// enquiry form by a couple, and handed over by the provider on an inbound text
+// inquiry form by a couple, and handed over by the provider on an inbound text
 // — and only the last is already E.164. Matching an inbound "+17805551234"
 // against a stored "(780) 555-1234" is a string comparison that fails, and the
 // couple's reply lands attached to nobody. So every number is normalised to

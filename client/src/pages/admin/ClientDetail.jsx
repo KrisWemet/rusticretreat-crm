@@ -20,6 +20,7 @@ import toast from 'react-hot-toast'
 import CoupleForms from '../../components/CoupleForms'
 import CoupleOverview from '../../components/CoupleOverview'
 import CouplePlanning from '../../components/planning/CouplePlanning'
+import CoupleEmails from '../../components/CoupleEmails'
 import axios from 'axios'
 import { format, parseISO } from 'date-fns'
 import { REFERRAL_SOURCES, withCurrent } from '../../utils/options'
@@ -47,6 +48,7 @@ const TABS = [
   { key: 'floorplans', label: 'Floor plans' },
   { key: 'vendors', label: 'Vendors' },
   { key: 'planning', label: 'Budget & checklist' },
+  { key: 'emails', label: 'Emails' },
   { key: 'files', label: 'Files & notes' },
 ]
 
@@ -85,7 +87,7 @@ export default function ClientDetail() {
 
   useEffect(() => { getAdminAxios().get('/api/packages').then(r => setPackages(r.data)).catch(() => {}) }, [])
 
-  // Marks an enquiry as personally followed up, which takes it off the
+  // Marks an inquiry as personally followed up, which takes it off the
   // dashboard's "Needs a follow-up" list.
   const toggleContacted = async (contacted) => {
     try {
@@ -262,6 +264,7 @@ export default function ClientDetail() {
       {tab === 'floorplans' && <FloorPlans coupleId={id} />}
       {tab === 'vendors' && <CoupleVendors coupleId={id} />}
       {tab === 'planning' && <CouplePlanning coupleId={id} />}
+      {tab === 'emails' && <CoupleEmails coupleId={id} />}
       {tab === 'files' && <FilesAndNotes coupleId={id} />}
 
       {tab === 'overview' && <>

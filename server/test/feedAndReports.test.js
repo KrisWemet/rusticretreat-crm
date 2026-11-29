@@ -123,7 +123,7 @@ test('reports: payments with GST, what is owed by lateness, bookings, and leads 
   const csv = await call('GET', '/api/reports/leads?from=2027-01-01&to=2027-12-31&format=csv');
   assert.match(csv.headers.get('content-disposition'), /attachment; filename="leads-2027-01-01-to-2027-12-31\.csv"/);
   assert.deepEqual([...csv.bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'BOM so Excel reads UTF-8');
-  assert.ok(csv.text.includes('Enquired,Couple'));
+  assert.ok(csv.text.includes('Inquired,Couple'));
   assert.ok(csv.text.includes("'=cmd & Jake Novak"), 'formula-looking names are exported as text');
   const contacts = await call('GET', '/api/reports/couples.csv');
   assert.equal(contacts.status, 200);

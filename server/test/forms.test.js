@@ -107,7 +107,7 @@ test('a couple can fill in a form from a private link, and a new link replaces t
   assert.equal((await call('GET', '/api/forms/public/not-a-token', null, null)).status, 404);
 });
 
-test('website enquiries and booking requests are saved as editable form responses', async () => {
+test('website inquiries and booking requests are saved as editable form responses', async () => {
   const send = (url, fields) => fetch(`${base}${url}`, { method: 'POST', body: new URLSearchParams(fields) });
   await send('/api/inquire/website', { partner1FirstName: 'Ada', partner1LastName: 'Moss', partner2FirstName: 'Ben', partner2LastName: 'Ray',
     email: 'ada@test.invalid', weddingDate: 'Summer 2027', guestCount: '60', message: 'Hello there' });
@@ -118,10 +118,10 @@ test('website enquiries and booking requests are saved as editable form response
   const list = (await call('GET', `/api/forms/couple/${cid}`)).body;
   assert.deepEqual(list.map(a => [a.title, a.status, a.filled_by]).sort(), [
     ['Booking questionnaire', 'completed', 'website'],
-    ['Website enquiry (contact page)', 'completed', 'website'],
+    ['Website inquiry (contact page)', 'completed', 'website'],
   ]);
-  const enquiry = (await call('GET', `/api/forms/assignments/${list.find(a => a.system_key === 'website-enquiry').id}`)).body;
-  const answer = (label) => enquiry.fields.find(f => f.label === label)?.value;
+  const inquiry = (await call('GET', `/api/forms/assignments/${list.find(a => a.system_key === 'website-enquiry').id}`)).body;
+  const answer = (label) => inquiry.fields.find(f => f.label === label)?.value;
   assert.equal(answer('Wedding date'), 'Summer 2027');
   assert.equal(answer('Message'), 'Hello there');
 

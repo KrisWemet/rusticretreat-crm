@@ -9,7 +9,7 @@ const source = (a) => a.filled_by === 'website' ? 'From the website'
   : a.filled_by === 'couple' ? 'Filled in by the couple'
   : a.filled_by ? `Entered by ${a.filled_by.replace(/^staff: /, '')}` : a.link_sent_at ? `Link sent ${when(a.link_sent_at)}` : 'Not filled in yet'
 
-// Every form a couple has on their client page: website enquiries and booking
+// Every form a couple has on their client page: website inquiries and booking
 // requests, and any form staff gave them. Staff can open any of them to fill
 // in, correct, or send a private link, and add another form.
 export default function CoupleForms({ coupleId, api }) {

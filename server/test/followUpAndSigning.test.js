@@ -64,7 +64,7 @@ test('the pipeline back-fill is recorded as a one-time migration', () => {
   assert.ok(db.prepare("SELECT 1 FROM app_migrations WHERE name = 'pipeline-backfill-v1'").get());
 });
 
-test('an enquiry needs a follow-up until it has a tour, proposal, booking or contacted mark', async () => {
+test('an inquiry needs a follow-up until it has a tour, proposal, booking or contacted mark', async () => {
   const { needsFollowUp } = require('../services/leadNurture');
   const ids = { plain: couple(), toured: couple(), proposed: couple(), booked: couple(), contacted: couple(), requestedOnly: couple() };
   db.prepare("INSERT INTO tours (couple_id, name, status) VALUES (?, 'x', 'scheduled')").run(ids.toured);
@@ -96,7 +96,7 @@ test('couples are never nudged; the venue is alerted once, after a week', async 
 
   sent = [];
   await checkFollowUps();
-  assert.equal(sent.length, 1, 'only the week-old enquiry is flagged');
+  assert.equal(sent.length, 1, 'only the week-old inquiry is flagged');
   assert.deepEqual(sent[0].to, ['venue@test.invalid'], 'the alert goes to the venue, never the couple');
   assert.match(sent[0].subject, /^Needs a follow-up — Ava & Ben \(8 days/);
   assert.match(sent[0].text, new RegExp(`/clients/${old}`));
@@ -350,7 +350,7 @@ test('the wrong year\'s agreement is refused using the couple\'s own wedding dat
   assert.match(r.body.error, /2028/);
 });
 
-test('the guest count from an enquiry is kept on the couple, and staff can edit it', async () => {
+test('the guest count from an inquiry is kept on the couple, and staff can edit it', async () => {
   const r = await call('POST', '/api/inquire', { partner1_name: 'Gus', partner2_name: 'Lia', email: `gus-${++n}@test.invalid`, wedding_date: '2031-06-14', guest_count: 72 }, null);
   assert.ok([200, 201].includes(r.status), JSON.stringify(r.body));
   const c = db.prepare("SELECT id, guest_count FROM couples WHERE partner1_name = 'Gus'").get();

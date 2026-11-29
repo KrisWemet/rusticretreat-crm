@@ -77,7 +77,7 @@ export default function Reports() {
             <button key={label} className="btn-ghost text-xs" onClick={() => setRange({ from, to })}>{label}</button>
           ))}
         </div>
-        <p className="text-xs text-slate-500 basis-full">The dates apply to payments received and to enquiries.</p>
+        <p className="text-xs text-slate-500 basis-full">The dates apply to payments received and to inquiries.</p>
       </div>
 
       <Card title="Payments received" subtitle={`${range.from} to ${range.to} · by the day the money arrived`} onCsv={csv(`/api/reports/payments?${q}&format=csv`, `payments-${range.from}-to-${range.to}.csv`)}>
@@ -139,14 +139,14 @@ export default function Reports() {
         )}
       </Card>
 
-      <Card title="Enquiries by source" subtitle={`${range.from} to ${range.to} · where couples heard about you, and how many booked`} onCsv={csv(`/api/reports/leads?${q}&format=csv`, `leads-${range.from}-to-${range.to}.csv`)}>
+      <Card title="Inquiries by source" subtitle={`${range.from} to ${range.to} · where couples heard about you, and how many booked`} onCsv={csv(`/api/reports/leads?${q}&format=csv`, `leads-${range.from}-to-${range.to}.csv`)}>
         {!leads ? <p className="text-sm text-slate-400">Loading…</p> : (
           <>
-            <div className="grid grid-cols-3 gap-4 mb-4"><Stat label="Enquiries" value={leads.total} /><Stat label="Booked" value={leads.won} /><Stat label="Booking rate" value={`${leads.conversion}%`} /></div>
+            <div className="grid grid-cols-3 gap-4 mb-4"><Stat label="Inquiries" value={leads.total} /><Stat label="Booked" value={leads.won} /><Stat label="Booking rate" value={`${leads.conversion}%`} /></div>
             {leads.sources.length > 0 ? (
-              <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-slate-50"><Th>Heard about us</Th><Th right>Enquiries</Th><Th right>Booked</Th><Th right>Lost</Th><Th right>Open</Th><Th right>Rate</Th><Th right>Booked value</Th></tr></thead>
+              <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-slate-50"><Th>Heard about us</Th><Th right>Inquiries</Th><Th right>Booked</Th><Th right>Lost</Th><Th right>Open</Th><Th right>Rate</Th><Th right>Booked value</Th></tr></thead>
                 <tbody className="divide-y divide-slate-100">{leads.sources.map(s => <tr key={s.source}><Td>{s.source}</Td><Td right>{s.leads}</Td><Td right>{s.won}</Td><Td right>{s.lost}</Td><Td right>{s.open}</Td><Td right>{s.conversion}%</Td><Td right>{money(s.value)}</Td></tr>)}</tbody></table></div>
-            ) : <p className="text-sm text-slate-400">No enquiries in these dates.</p>}
+            ) : <p className="text-sm text-slate-400">No inquiries in these dates.</p>}
           </>
         )}
       </Card>

@@ -5,6 +5,7 @@ import EmailTemplatesSettings from '../../components/EmailTemplatesSettings'
 import CalendarSync from '../../components/CalendarSync'
 import FinalDetailsRates from '../../components/FinalDetailsRates'
 import CardPaymentsSettings from '../../components/CardPaymentsSettings'
+import GmailSettings from '../../components/GmailSettings'
 
 // Your own password, and (for the admin) who can log in to the CRM.
 export default function Settings() {
@@ -215,6 +216,7 @@ export default function Settings() {
         </div>
       )}
 
+      <GmailSettings />
       <EmailTemplatesSettings />
       <FinalDetailsRates />
       <CardPaymentsSettings />

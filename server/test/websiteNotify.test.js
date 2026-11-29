@@ -37,19 +37,19 @@ test.before(async () => {
 test.after(() => { server.close(); stub.close(); require('../db').close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 const post = (url, fields) => fetch(base + url, { method: 'POST', body: new URLSearchParams(fields) }).then(async r => ({ status: r.status, body: await r.json() }));
-const enquiry = { partner1FirstName: 'Mia', partner1LastName: 'Cole', partner2FirstName: 'Sam', partner2LastName: 'Hart',
+const inquiry = { partner1FirstName: 'Mia', partner1LastName: 'Cole', partner2FirstName: 'Sam', partner2LastName: 'Hart',
   email: 'mia@test.invalid', guestCount: '65', message: 'Is <August> free?' };
 
 test('with _notify the CRM emails the venue every answer and says so', async () => {
   sent = [];
-  const r = await post('/api/inquire/website', { ...enquiry, _notify: '1' });
+  const r = await post('/api/inquire/website', { ...inquiry, _notify: '1' });
   assert.equal(r.status, 201);
   assert.equal(r.body.notified, true);
   assert.equal(sent.length, 1);
   const m = sent[0];
   assert.deepEqual(m.to, ['venue@test.invalid']);
   assert.equal(m.reply_to, 'mia@test.invalid', 'replying answers the couple');
-  assert.equal(m.subject, 'New website enquiry: Mia Cole & Sam Hart');
+  assert.equal(m.subject, 'New website inquiry: Mia Cole & Sam Hart');
   assert.match(m.text, /Guests: 65/);
   assert.match(m.html, /Is &lt;August&gt; free\?/, 'answers are escaped');
   const id = require('../db').prepare("SELECT id FROM couples WHERE email = 'mia@test.invalid'").get().id;
@@ -58,7 +58,7 @@ test('with _notify the CRM emails the venue every answer and says so', async () 
 
 test('without _notify (older site versions) no email is sent', async () => {
   sent = [];
-  const r = await post('/api/inquire/website', { ...enquiry, email: 'old@test.invalid' });
+  const r = await post('/api/inquire/website', { ...inquiry, email: 'old@test.invalid' });
   assert.equal(r.status, 201);
   assert.equal(r.body.notified, false);
   assert.equal(sent.length, 0);
@@ -81,7 +81,7 @@ test('if the email fails the couple is still saved and the site is told to fall 
 
 test('a bot tripping the honeypot is not emailed about and needs no fallback', async () => {
   sent = [];
-  const r = await post('/api/inquire/website', { ...enquiry, email: 'bot@test.invalid', _gotcha: 'x', _notify: '1' });
+  const r = await post('/api/inquire/website', { ...inquiry, email: 'bot@test.invalid', _gotcha: 'x', _notify: '1' });
   assert.equal(r.body.notified, true);
   assert.equal(sent.length, 0);
 });

@@ -485,7 +485,7 @@ for (const col of [
   'ALTER TABLE couples ADD COLUMN nurture_7d_sent INTEGER DEFAULT 0',
   // Price by wedding year, JSON {"2028": 7500}; see services/packagePricing.js
   'ALTER TABLE packages ADD COLUMN season_prices TEXT',
-  // When staff last marked an enquiry as personally followed up
+  // When staff last marked an inquiry as personally followed up
   'ALTER TABLE couples ADD COLUMN contacted_at DATETIME',
   // The e-Transfer reference, cheque number or similar for a recorded payment
   'ALTER TABLE invoices ADD COLUMN payment_reference TEXT',
@@ -1529,7 +1529,7 @@ db.exec(`
 for (const sql of [
   'ALTER TABLE timeline_events ADD COLUMN added_by TEXT',
   'ALTER TABLE timeline_events ADD COLUMN locked INTEGER DEFAULT 0',
-  // The guest count a couple gave when they enquired (it used to be dropped).
+  // The guest count a couple gave when they inquired (it used to be dropped).
   'ALTER TABLE couples ADD COLUMN guest_count INTEGER',
   // The stay a couple asked for on the website booking request.
   'ALTER TABLE couples ADD COLUMN checkin_date DATE',
@@ -1611,7 +1611,7 @@ runOnce('couple-details-from-bookings-v1', () => {
   console.log(`[migrate] couple details filled from bookings: ${n}`);
 });
 
-// Website enquiries used to keep the guest count and requested stay only in
+// Website inquiries used to keep the guest count and requested stay only in
 // the notes. Read them back from there (the latest answer wins), filling only
 // empty fields.
 runOnce('couple-details-from-website-notes-v1', () => {

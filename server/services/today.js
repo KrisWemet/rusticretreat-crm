@@ -85,6 +85,8 @@ function todaySummary(today) {
     tasks_due: tasks.map(t => ({ ...t, couple_names: t.couple_id ? names(t) : null, overdue: t.due_date < today })),
     payments_due: payments.map(p => ({ ...p, couple_names: names(p), overdue: p.due_date < today })),
     follow_ups: needsFollowUp().map(c => ({ ...c, couple_names: names(c) })),
+    // Couples who emailed the venue Gmail a day ago or more with no reply yet.
+    emails_waiting: require('./gmail').awaitingReply().map(c => ({ ...c, couple_names: names(c) })),
     contracts_waiting: contracts.map(c => ({ ...c, couple_names: names(c) })),
     forms_waiting: forms.map(f => ({ ...f, couple_names: names(f) })),
     weddings_week: weddings.map(w => ({ ...w, couple_names: names(w), on_site: w.event_date <= today })),
@@ -98,7 +100,7 @@ function todaySummary(today) {
 function itemCount(s) {
   return s.tours_today.length + s.tours_week.length + s.tasks_due.length + s.payments_due.length +
     s.follow_ups.length + s.contracts_waiting.length + s.forms_waiting.length + s.weddings_week.length +
-    (s.unread_messages ? s.unread_messages.length : 0) +
+    (s.unread_messages ? s.unread_messages.length : 0) + (s.emails_waiting ? s.emails_waiting.length : 0) +
     (s.deposits ? s.deposits.collect.length + s.deposits.inspect.length + s.deposits.refund.length : 0);
 }
 

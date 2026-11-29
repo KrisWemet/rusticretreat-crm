@@ -60,7 +60,7 @@ if (GATE_KEY && /[$][{(]/.test(GATE_KEY)) {
 // gate answered them with "Not found" — the link worked perfectly for staff,
 // whose browser already had the cookie, and was a dead end for every couple it
 // was actually sent to. The same applied to proposal links and the public
-// enquiry form.
+// inquiry form.
 //
 // The built assets have to be here too: these pages are served by the SPA
 // shell, so blocking /assets would leave the couple staring at a blank page
@@ -70,7 +70,7 @@ if (GATE_KEY && /[$][{(]/.test(GATE_KEY)) {
 // stay behind it.
 //
 // Each of these paths carries its own protection: signing and proposal links
-// require an unguessable token, and the enquiry form is rate-limited.
+// require an unguessable token, and the inquiry form is rate-limited.
 const PUBLIC_PATHS = [
   /^\/api\/health$/,                 // platform healthcheck — probers send no cookies
   /^\/api\/payments\/webhook$/,      // Stripe authenticates by signature instead
@@ -90,12 +90,13 @@ const PUBLIC_PATHS = [
   /^\/api\/payments\/public\//,      // …and the API that page calls (token + rate limit)
   /^\/final-details\//,              // couple filling in the Final Details Form from their private link
   /^\/api\/final-details\/public\//,  // …and the API that page calls (token + rate limit)
-  /^\/inquire\/?$/,                  // public enquiry form
+  /^\/inquire\/?$/,                  // public inquiry form
   /^\/signup\//,                     // staff choosing a password from their invite link
   /^\/forgot-password\/?$/,          // staff asking for a reset link (no login, by definition)
   /^\/api\/auth\/forgot-password$/,   // …and the API it calls (rate limited, same reply for any address)
   /^\/api\/auth\/invite\//,           // …and the API that page calls (token + rate limit)
   /^\/api\/inquire/,
+  /^\/api\/gmail\/callback$/,       // Google sending the browser back after Connect Gmail (one-time state)
   /^\/assets\//,                     // JS/CSS the above pages need to render
   /^\/favicon\.(ico|svg|png)$/,
 ];
@@ -179,6 +180,7 @@ app.use('/api/reports', require('./routes/reports'));
 app.use('/api/final-details', require('./routes/finalDetails'));
 app.use('/api/damage-deposits', require('./routes/damageDeposits'));
 app.use('/api/extras', require('./routes/extras'));
+app.use('/api/gmail', require('./routes/gmail'));
 
 // ── Daily jobs (Alberta time; see services/schedule.js) ─────────────────────
 const schedule = require('./services/schedule');
@@ -201,6 +203,8 @@ schedule.registerJob('follow-ups', 8, () => require('./services/leadNurture').ch
 // A job that fails (a backup above all) is emailed to the venue, not just logged.
 schedule.setFailureHandler((name, err) => require('./services/email').sendJobFailureAdmin({ job: name, error: err.message }));
 if (process.env.NODE_ENV !== 'test') schedule.startScheduler();
+// The venue Gmail, checked every 5 minutes once connected (services/gmail.js).
+if (process.env.NODE_ENV !== 'test') require('./services/gmail').startPolling();
 
 // Health check. Must be registered BEFORE the production SPA catch-all below —
 // Express matches in registration order, so app.get('*') would otherwise shadow

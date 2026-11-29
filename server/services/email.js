@@ -184,7 +184,9 @@ async function sendMorningSummary(s) {
   add('Tours today', s.tours_today.map(t => `${fmtTime(t.scheduled_at)} — ${t.name}${t.phone ? ` (${t.phone})` : ''}`), '/tours');
   add('Tours later this week', s.tours_week.map(t => `${fmtDay(t.scheduled_at)} ${fmtTime(t.scheduled_at)} — ${t.name}`), '/tours');
   add('Needs a follow-up', s.follow_ups.map(c =>
-    `${c.couple_names} — enquired ${c.days_old === 0 ? 'today' : `${c.days_old} day${c.days_old === 1 ? '' : 's'} ago`}${c.email ? ` (${c.email})` : ''}`), '/dashboard');
+    `${c.couple_names} — inquired ${c.inquired || `${c.days_old} days ago`}${c.email ? ` (${c.email})` : ''}`), '/dashboard');
+  add('Emails waiting for a reply', (s.emails_waiting || []).map(c =>
+    `${c.couple_names} — emailed ${require('./schedule').albertaWhen(c.last_in)}${c.subject ? ` ("${c.subject}")` : ''}`), '/dashboard');
   add('Tasks due', s.tasks_due.map(t => `${t.overdue ? 'OVERDUE ' : ''}${t.title}${t.couple_names ? ` — ${t.couple_names}` : ''}${t.overdue ? ` (was due ${fmtDay(t.due_date)})` : ''}`), '/tasks');
   add('Payments due this week', s.payments_due.map(p =>
     `${p.overdue ? 'OVERDUE ' : ''}${p.couple_names} — ${p.description}, $${money(p.amount)} due ${fmtDay(p.due_date)}`), '/payments');
@@ -395,14 +397,14 @@ async function sendCoupleUploadAdmin({ coupleId, coupleNames, filename, category
   });
 }
 
-// ── Website enquiry / booking request → the venue ────────────────────────────
+// ── Website inquiry / booking request → the venue ────────────────────────────
 // Replaces the Formspree email once the website sends its forms to the CRM.
 // Every answer is listed, the couple's page is linked, and replying goes
 // straight to the couple.
 async function sendWebsiteSubmissionAdmin({ kind, coupleNames, email: coupleEmail, answers, coupleId }) {
   if (!ADMIN_EMAIL) return { delivered: false, error: 'No ADMIN_EMAIL set' };
   const url = `${BASE_URL}/clients/${coupleId}`;
-  const heading = kind === 'booking-request' ? 'New booking request' : 'New website enquiry';
+  const heading = kind === 'booking-request' ? 'New booking request' : 'New website inquiry';
   const rows = answers.map(([label, value]) =>
     `<tr><td style="color:#666;vertical-align:top;padding:4px 12px 4px 0">${esc(label)}</td><td style="padding:4px 0;white-space:pre-wrap">${esc(value)}</td></tr>`).join('');
   return send({
@@ -630,7 +632,7 @@ async function sendTourRequestAdmin({ coupleNames, email: coupleEmail, phone, pr
 }
 
 
-// ── Enquiry nobody has followed up yet — alert to admin ─────────────────────
+// ── Inquiry nobody has followed up yet — alert to admin ─────────────────────
 // Couples are never nudged automatically (the owner's choice): the venue is
 // told instead, so the follow-up is personal.
 async function sendColdLeadAdmin({ coupleNames, email: coupleEmail, phone, daysOld, coupleId }) {
@@ -640,9 +642,9 @@ async function sendColdLeadAdmin({ coupleNames, email: coupleEmail, phone, daysO
     kind: 'follow-up-alert',
     to: ADMIN_EMAIL,
     replyTo: coupleEmail || undefined,
-    subject: `Needs a follow-up — ${coupleNames} (${daysOld} days since their enquiry)`,
-    text: `${coupleNames} enquired ${daysOld} days ago and nobody has followed up in the CRM yet (no tour scheduled, no proposal sent, not marked contacted).\n\nEmail: ${coupleEmail || '—'}\nPhone: ${phone || '—'}\n\nOpen in the CRM: ${url}\n\nOnce you've been in touch, click "Mark contacted" on their page.`,
-    html: `<p><strong>${esc(coupleNames)}</strong> enquired <strong>${daysOld} days ago</strong> and nobody has followed up in the CRM yet (no tour scheduled, no proposal sent, not marked contacted).</p>
+    subject: `Needs a follow-up — ${coupleNames} (${daysOld} days since their inquiry)`,
+    text: `${coupleNames} inquired ${daysOld} days ago and nobody has followed up in the CRM yet (no tour scheduled, no proposal sent, not marked contacted).\n\nEmail: ${coupleEmail || '—'}\nPhone: ${phone || '—'}\n\nOpen in the CRM: ${url}\n\nOnce you've been in touch, click "Mark contacted" on their page.`,
+    html: `<p><strong>${esc(coupleNames)}</strong> inquired <strong>${daysOld} days ago</strong> and nobody has followed up in the CRM yet (no tour scheduled, no proposal sent, not marked contacted).</p>
 <table cellpadding="6" style="border-collapse:collapse">
 <tr><td style="color:#666">Email:</td><td>${esc(coupleEmail || '—')}</td></tr>
 <tr><td style="color:#666">Phone:</td><td>${esc(phone || '—')}</td></tr>
