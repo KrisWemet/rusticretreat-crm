@@ -180,7 +180,8 @@ router.get('/notes/:coupleId', authenticateToken, (req, res) => {
   if (!c) return res.status(404).json({ error: 'Couple not found' });
   res.json(notesOut(c));
 });
-router.put('/notes/:coupleId', authenticateToken, (req, res) => saveNotes(Number(req.params.coupleId), req.body, req.user?.name || 'staff', res));
+// The couple's plans and notes are theirs: staff read them, only the couple edits.
+router.put('/notes/:coupleId', authenticateToken, require('../middleware/auth').staffViewOnly);
 
 // Get couple's own profile/dashboard data
 router.get('/dashboard', authenticateCouple, (req, res) => {

@@ -21,6 +21,7 @@ app.use('/api/portal', require('../routes/portal'));
 app.use('/api/budget', require('../routes/budget'));
 app.use('/api/vendors', require('../routes/vendors'));
 app.use('/api/couple-files', require('../routes/coupleFiles'));
+app.use('/api/couples', require('../routes/couples'));
 let server, base;
 test.before(() => new Promise(r => { server = app.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }); }));
 test.after(() => { server.close(); db.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
@@ -79,4 +80,18 @@ test('a couple uploads a file for the venue; it is on their record and they can 
   const bad = new FormData(); bad.append('file', new Blob(['x'], { type: 'application/x-msdownload' }), 'virus.exe');
   assert.equal((await fetch(`${base}/api/couple-files/portal`, { method: 'POST', body: bad, headers: { authorization: couple } })).status, 400);
   assert.equal((await fetch(`${base}/api/couple-files/portal`, { method: 'POST', body: form })).status, 401);
+});
+
+test('staff view a couple’s budget and checklist but cannot change them', async () => {
+  const item = (await call('POST', '/api/budget/portal', { category: 'Flowers', description: 'Arch', estimated_cost: 500 })).body;
+  assert.equal((await call('GET', `/api/budget/couple/${id}`, null, staff)).body.items.some(i => i.id === item.id), true, 'staff can see it');
+  assert.equal((await call('PUT', `/api/budget/${item.id}`, { actual_cost: 1 }, staff)).status, 403);
+  assert.equal((await call('DELETE', `/api/budget/${item.id}`, null, staff)).status, 403);
+  assert.equal((await call('POST', `/api/budget/couple/${id}`, { category: 'X', description: 'Y' }, staff)).status, 403);
+  // The total budget is the couple's too: the staff Edit form leaves it alone.
+  const before = db.prepare('SELECT budget_total FROM couples WHERE id = ?').get(id).budget_total;
+  assert.equal((await call('PUT', `/api/couples/${id}`, { notes: 'Called them', budget_total: 1 }, staff)).status, 200);
+  assert.equal(db.prepare('SELECT budget_total FROM couples WHERE id = ?').get(id).budget_total, before);
+  // The couple still edits their own.
+  assert.equal((await call('PUT', `/api/budget/${item.id}`, { actual_cost: 450 })).body.actual_cost, 450);
 });

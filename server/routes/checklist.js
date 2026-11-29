@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken, authenticateCouple, authenticateAny } = require('../middleware/auth');
+const { authenticateToken, authenticateCouple, coupleOnly, staffViewOnly } = require('../middleware/auth');
 
 // Admin: Get checklist for couple
 router.get('/couple/:coupleId', authenticateToken, (req, res) => {
@@ -12,18 +12,7 @@ router.get('/couple/:coupleId', authenticateToken, (req, res) => {
 });
 
 // Admin: Create checklist item
-router.post('/couple/:coupleId', authenticateToken, (req, res) => {
-  const { title, description, due_date, category } = req.body;
-  if (!title) return res.status(400).json({ error: 'Title is required' });
-
-  const result = db.prepare(`
-    INSERT INTO checklist_items (couple_id, title, description, due_date, category)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(req.params.coupleId, title, description || null, due_date || null, category || 'General');
-
-  const item = db.prepare('SELECT * FROM checklist_items WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(item);
-});
+router.post('/couple/:coupleId', authenticateToken, staffViewOnly);
 
 // Portal: Get checklist
 router.get('/portal', authenticateCouple, (req, res) => {
@@ -48,7 +37,7 @@ router.post('/portal', authenticateCouple, (req, res) => {
 });
 
 // Update checklist item (both admin and couple)
-router.put('/:id', authenticateAny, (req, res) => {
+router.put('/:id', coupleOnly, (req, res) => {
   const item = db.prepare('SELECT * FROM checklist_items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Item not found' });
 
@@ -82,7 +71,7 @@ router.put('/:id', authenticateAny, (req, res) => {
 });
 
 // Delete checklist item (both admin and couple, couple limited to own items)
-router.delete('/:id', authenticateAny, (req, res) => {
+router.delete('/:id', coupleOnly, (req, res) => {
   const item = db.prepare('SELECT * FROM checklist_items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Item not found' });
 

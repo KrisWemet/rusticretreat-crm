@@ -19,6 +19,7 @@ import {
 import toast from 'react-hot-toast'
 import CoupleForms from '../../components/CoupleForms'
 import CoupleOverview from '../../components/CoupleOverview'
+import CouplePlanning from '../../components/planning/CouplePlanning'
 import axios from 'axios'
 import { format, parseISO } from 'date-fns'
 import { REFERRAL_SOURCES, withCurrent } from '../../utils/options'
@@ -45,6 +46,7 @@ const TABS = [
   { key: 'guests', label: 'Guests' },
   { key: 'floorplans', label: 'Floor plans' },
   { key: 'vendors', label: 'Vendors' },
+  { key: 'planning', label: 'Budget & checklist' },
   { key: 'files', label: 'Files & notes' },
 ]
 
@@ -259,6 +261,7 @@ export default function ClientDetail() {
       {tab === 'guests' && <GuestManager coupleId={id} couple={couple} />}
       {tab === 'floorplans' && <FloorPlans coupleId={id} />}
       {tab === 'vendors' && <CoupleVendors coupleId={id} />}
+      {tab === 'planning' && <CouplePlanning coupleId={id} />}
       {tab === 'files' && <FilesAndNotes coupleId={id} />}
 
       {tab === 'overview' && <>
@@ -294,7 +297,7 @@ export default function ClientDetail() {
               { label: 'Estimated guests', value: couple.guest_count || 'Not given' },
               ...(couple.checkin_date ? [{ label: 'Stay they asked for', value: [couple.checkin_date, couple.checkout_date].filter(Boolean).map(d => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })).join(' to ') }] : []),
               { label: 'Heard about us', value: couple.referral_source || 'Not specified' },
-              { label: 'Budget', value: couple.budget_total > 0 ? `$${couple.budget_total.toLocaleString()}` : 'TBD' },
+              { label: 'Budget (set by the couple)', value: couple.budget_total > 0 ? `$${couple.budget_total.toLocaleString()}` : 'Not set' },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between text-sm">
                 <dt className="text-gray-500">{label}</dt>
@@ -411,7 +414,6 @@ export default function ClientDetail() {
                 <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
               ))}
             </Select>
-            <Input label="Budget Total" type="number" value={form.budget_total || ''} onChange={e => setForm(f => ({...f, budget_total: e.target.value}))} />
           </div>
           <Textarea label="Notes" value={form.notes || ''} onChange={e => setForm(f => ({...f, notes: e.target.value}))} />
           <div className="flex justify-end gap-3 pt-2">

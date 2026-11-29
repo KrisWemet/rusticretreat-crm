@@ -42,24 +42,25 @@ const couple = (f = {}) => {
   return db.prepare(`INSERT INTO couples (${Object.keys(v)}) VALUES (${Object.keys(v).map(() => '?')})`).run(...Object.values(v)).lastInsertRowid;
 };
 
-test('vendor directory: add, copy onto a couple once, and editing it never rewrites the copy', async () => {
+test('vendor directory: the venue keeps its own list; a couple’s vendor list is theirs alone', async () => {
   let r = await call('POST', '/api/vendor-directory', { category: 'Catering', business_name: 'Okonkwo Catering', phone: '780-555-0000', insurance_expires: '2027-04-30' });
   assert.equal(r.status, 201);
   const v = r.body;
   assert.equal((await call('POST', '/api/vendor-directory', { business_name: 'No category' })).status, 400);
   assert.equal((await call('POST', '/api/vendor-directory', { category: 'Catering', business_name: 'X', insurance_expires: 'soon' })).status, 400);
   const c = couple();
+  // Staff no longer put vendors on a couple's list or change theirs (owner, Nov 2026).
   r = await call('POST', `/api/vendor-directory/${v.id}/assign`, { couple_id: c });
-  assert.equal(r.status, 201);
-  assert.equal(r.body.directory_id, v.id);
-  assert.equal(r.body.vendor_type, 'Catering');
-  assert.equal((await call('POST', `/api/vendor-directory/${v.id}/assign`, { couple_id: c })).status, 409, 'not added twice');
+  assert.equal(r.status, 403);
+  assert.equal(r.body.view_only, true);
+  const theirs = db.prepare("INSERT INTO vendors (couple_id, vendor_type, business_name, phone, directory_id) VALUES (?, 'Catering', 'Okonkwo Catering', '780-555-0000', ?)").run(c, v.id).lastInsertRowid;
+  assert.equal((await call('PUT', `/api/vendors/${theirs}`, { arrival_time: 'Sat 2 PM' })).status, 403);
+  assert.equal((await call('DELETE', `/api/vendors/${theirs}`)).status, 403);
+  assert.equal((await call('POST', `/api/vendors/couple/${c}`, { vendor_type: 'DJ', business_name: 'Beats' })).status, 403);
   await call('PUT', `/api/vendor-directory/${v.id}`, { phone: '780-555-9999' });
-  assert.equal((await call('GET', `/api/vendors/couple/${c}`)).body[0].phone, '780-555-0000', 'the couple keeps the details they were given');
+  assert.equal((await call('GET', `/api/vendors/couple/${c}`)).body[0].phone, '780-555-0000', 'the couple keeps the details they have');
   r = await call('GET', '/api/vendor-directory');
   assert.equal(r.body[0].weddings, 1);
-  r = await call('PUT', `/api/vendors/${(await call('GET', `/api/vendors/couple/${c}`)).body[0].id}`, { arrival_time: 'Sat 2 PM' });
-  assert.equal(r.body.arrival_time, 'Sat 2 PM');
   await call('DELETE', `/api/vendor-directory/${v.id}`);
   const copy = (await call('GET', `/api/vendors/couple/${c}`)).body[0];
   assert.equal(copy.business_name, 'Okonkwo Catering', 'deleting from the directory keeps the couple’s vendor');

@@ -243,6 +243,24 @@ API) and the **Final Details Form** (`/final-details/`, API
 `/api/final-details/public/`). Verified 2026-11-27 with the gate on, in a
 browser with no cookie.
 
+### The couple portal is the couple's: staff can look, not change
+
+Owner, Nov 2026: "The venue doesn't need control over anything. The couples
+portal is for the couple to have a place they can easily set up their
+wedding." So the couple's **budget (items and total), planning checklist,
+guest list, vendors, weekend schedule and plans & notes** are written only
+with a couple login. Staff GET routes still work (the couple's page shows them
+read-only, the event order prints them), but staff writes get
+`403 { view_only: true }` from `coupleOnly` / `staffViewOnly` in
+`middleware/auth.js`. That includes applying a run-of-show template, the
+vendor directory's "assign to couple", staff guest import (now
+`POST /api/guests/portal/import` for the couple) and `budget_total` on the
+staff couple Edit form (ignored). Schedule items the venue locked before this
+stay locked for the couple. What staff still own: the couple's contact record,
+venue notes, floor plans and seating, forms the venue sends, the Final Details
+Form, contracts, payments, messages. Do not reintroduce a staff edit path to
+portal content without the owner asking.
+
 ### Staff sign-up is invite-only, on purpose
 
 There is no open "create an account" page. The CRM is publicly reachable, so one

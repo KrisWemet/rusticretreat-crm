@@ -181,8 +181,8 @@ export default function EventPlan({ coupleId, onTab }) {
 
       <div className="card p-6" id="couple-plan-notes">
         <h2 className="font-semibold text-slate-900">The couple’s plans and notes</h2>
-        <p className="text-xs text-slate-500 mb-3">Written by the couple in their portal: first look, toasts, family needs, the plan for each day. You can add to it too; they see your changes. Printed on the event order.</p>
-        <PlanNotes api={api} url={`/api/portal/notes/${coupleId}`} audience="staff" rows={8} saveLabel="Save couple’s notes" placeholder="Nothing yet. The couple writes this in their portal, or you can start it for them." />
+        <p className="text-xs text-slate-500 mb-3">Written by the couple in their portal: first look, toasts, family needs, the plan for each day. Theirs to change; you can read it here. Printed on the event order.</p>
+        <PlanNotes api={api} url={`/api/portal/notes/${coupleId}`} audience="staff" readOnly placeholder="Nothing yet. The couple writes this in their portal." />
       </div>
 
       <div className="card p-6">

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { authenticateToken, authenticateCouple, authenticateAny } = require('../middleware/auth');
+const { authenticateToken, authenticateCouple, coupleOnly, staffViewOnly } = require('../middleware/auth');
 
 // Admin: Get budget items for couple
 router.get('/couple/:coupleId', authenticateToken, (req, res) => {
@@ -47,22 +47,10 @@ router.post('/portal', authenticateCouple, (req, res) => {
 });
 
 // Admin: Add budget item
-router.post('/couple/:coupleId', authenticateToken, (req, res) => {
-  const { category, description, estimated_cost, actual_cost, paid, vendor_name, notes } = req.body;
-  if (!category || !description) return res.status(400).json({ error: 'Category and description required' });
-
-  const result = db.prepare(`
-    INSERT INTO budget_items (couple_id, category, description, estimated_cost, actual_cost, paid, vendor_name, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(req.params.coupleId, category, description, estimated_cost || 0, actual_cost || 0,
-    paid ? 1 : 0, vendor_name || null, notes || null);
-
-  const item = db.prepare('SELECT * FROM budget_items WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(item);
-});
+router.post('/couple/:coupleId', authenticateToken, staffViewOnly);
 
 // Update budget item
-router.put('/:id', authenticateAny, (req, res) => {
+router.put('/:id', coupleOnly, (req, res) => {
   const item = db.prepare('SELECT * FROM budget_items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Budget item not found' });
 
@@ -93,7 +81,7 @@ router.put('/:id', authenticateAny, (req, res) => {
 });
 
 // Delete budget item
-router.delete('/:id', authenticateAny, (req, res) => {
+router.delete('/:id', coupleOnly, (req, res) => {
   const item = db.prepare('SELECT * FROM budget_items WHERE id = ?').get(req.params.id);
   if (!item) return res.status(404).json({ error: 'Budget item not found' });
 
