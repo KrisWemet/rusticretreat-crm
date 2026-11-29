@@ -77,21 +77,27 @@ router.post('/setup/:token', setupLimit, (req, res) => {
 });
 
 // ── Couple: what needs doing, files shared with them ─────────────────────────
+function pendingFinalDetails(coupleId) {
+  const row = db.prepare(`SELECT access_token FROM final_details
+    WHERE couple_id = ? AND access_token IS NOT NULL AND submitted_at IS NULL
+    AND (token_expires_at IS NULL OR token_expires_at > datetime('now'))`).get(coupleId);
+  if (!row?.access_token) return null;
+  const { deadline, overdue } = require('../services/finalDetails').view(coupleId);
+  return { kind: 'final_details', title: 'Final Details Form', due: deadline, overdue, url: `/final-details/${row.access_token}` };
+}
+
 // Everything the couple has to act on, in one list, each with where to do it.
 function nextSteps(coupleId) {
   const steps = [];
   const today = require('../services/schedule').albertaToday();
+  const finalDetails = pendingFinalDetails(coupleId);
+  if (finalDetails) steps.push(finalDetails);
   for (const s of db.prepare(`SELECT s.name, s.status, s.signing_token, ct.title FROM contract_signers s JOIN contracts ct ON ct.id = s.contract_id
       WHERE ct.couple_id = ? AND ct.status = 'sent' AND s.role != 'venue' AND s.status != 'signed' AND s.signing_token IS NOT NULL`).all(coupleId)) {
     steps.push({ kind: 'contract', title: `Sign "${s.title}"`, detail: `Waiting for ${s.name}`, url: `${baseUrl()}/sign/${s.signing_token}` });
   }
   for (const i of db.prepare('SELECT id, description, amount, due_date FROM invoices WHERE couple_id = ? AND paid = 0 ORDER BY due_date IS NULL, due_date').all(coupleId)) {
     steps.push({ kind: 'payment', title: `${i.description}: $${Number(i.amount).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, due: i.due_date, overdue: !!(i.due_date && i.due_date < today), url: card.payPathFor(i.id) });
-  }
-  const fdRec = db.prepare('SELECT access_token, token_expires_at, submitted_at FROM final_details WHERE couple_id = ?').get(coupleId);
-  if (fdRec?.access_token && !fdRec.submitted_at && (!fdRec.token_expires_at || fdRec.token_expires_at > new Date().toISOString().replace('T', ' ').slice(0, 19))) {
-    const fd = require('../services/finalDetails').view(coupleId);
-    steps.push({ kind: 'final_details', title: 'Send your Final Details Form', due: fd.deadline, overdue: fd.overdue, url: `${baseUrl()}/final-details/${fdRec.access_token}` });
   }
   for (const f of db.prepare(`SELECT fa.id, fa.access_token, f.title FROM form_assignments fa JOIN forms f ON f.id = fa.form_id
       WHERE fa.couple_id = ? AND fa.status = 'pending' AND fa.link_sent_at IS NOT NULL`).all(coupleId)) {
@@ -322,15 +328,18 @@ router.get('/contracts', authenticateCouple, (req, res) => {
   res.json(contracts);
 });
 
-// Couple: list forms assigned to them (with status)
+// Couple: forms that still need their answers. Website intake stays in the CRM.
 router.get('/forms', authenticateCouple, (req, res) => {
+  const coupleId = req.couple.coupleId;
   const rows = db.prepare(`
     SELECT fa.id AS assignment_id, fa.status, fa.submitted_at,
            f.id AS form_id, f.title, f.description
     FROM form_assignments fa JOIN forms f ON f.id = fa.form_id
-    WHERE fa.couple_id = ? ORDER BY fa.status, fa.created_at DESC
-  `).all(req.couple.coupleId);
-  res.json(rows);
+    WHERE fa.couple_id = ? AND fa.status = 'pending' AND f.system_key IS NULL
+    ORDER BY fa.created_at DESC
+  `).all(coupleId);
+  const finalDetails = pendingFinalDetails(coupleId);
+  res.json(finalDetails ? [finalDetails, ...rows] : rows);
 });
 
 // Couple: get a single assigned form with its fields and any saved answers

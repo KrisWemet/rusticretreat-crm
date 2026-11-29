@@ -1,23 +1,25 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { format, parseISO } from 'date-fns'
 import { useAuth } from '../../contexts/AuthContext'
-import {
-  ClipboardDocumentCheckIcon, CheckCircleIcon, ArrowLeftIcon,
-} from '@heroicons/react/24/outline'
-import { CheckCircleIcon as CheckSolid } from '@heroicons/react/24/solid'
+import { ClipboardDocumentCheckIcon, ArrowLeftIcon } from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
 
 export default function Forms() {
   const { getCoupleAxios } = useAuth()
   const [list, setList] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [active, setActive] = useState(null) // { form, fields }
   const [answers, setAnswers] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
   function load() {
+    setLoading(true)
+    setLoadError(false)
     getCoupleAxios().get('/api/portal/forms')
       .then(r => setList(r.data))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false))
   }
   useEffect(() => { load() }, [])
@@ -96,6 +98,8 @@ export default function Forms() {
 
       {loading ? (
         <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-7 w-7 border-2 border-rose-200 border-t-rose-500" /></div>
+      ) : loadError ? (
+        <p role="alert" className="card p-5 text-sm text-slate-600">Could not load your forms. Refresh to try again.</p>
       ) : list.length === 0 ? (
         <div className="card py-16 text-center">
           <ClipboardDocumentCheckIcon className="w-12 h-12 text-slate-200 mx-auto mb-3" />
@@ -105,21 +109,26 @@ export default function Forms() {
       ) : (
         <div className="space-y-3">
           {list.map(item => (
-            <div key={item.assignment_id} className="card p-5 flex items-center justify-between gap-4">
+            <div key={item.assignment_id ?? item.kind} className="card p-5 flex items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${item.status === 'completed' ? 'bg-emerald-100' : 'bg-rose-100'}`}>
-                  {item.status === 'completed'
-                    ? <CheckSolid className="w-5 h-5 text-emerald-600" />
-                    : <ClipboardDocumentCheckIcon className="w-5 h-5 text-rose-600" />}
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-rose-100">
+                  <ClipboardDocumentCheckIcon className="w-5 h-5 text-rose-600" />
                 </div>
                 <div>
                   <h3 className="font-semibold text-slate-800">{item.title}</h3>
                   {item.description && <p className="text-sm text-slate-500 mt-0.5">{item.description}</p>}
+                  {item.due && (
+                    <p className={`text-sm mt-0.5 ${item.overdue ? 'text-red-600' : 'text-slate-500'}`}>
+                      {item.overdue ? 'Overdue since' : 'Due'} {format(parseISO(item.due), 'MMMM d, yyyy')}
+                    </p>
+                  )}
                 </div>
               </div>
-              <button onClick={() => open(item.assignment_id)} className={item.status === 'completed' ? 'btn-secondary flex-shrink-0' : 'btn-primary flex-shrink-0'}>
-                {item.status === 'completed' ? 'Review' : 'Fill out'}
-              </button>
+              {item.kind === 'final_details' ? (
+                <Link to={item.url} className="btn-primary flex-shrink-0">Fill out</Link>
+              ) : (
+                <button onClick={() => open(item.assignment_id)} className="btn-primary flex-shrink-0">Fill out</button>
+              )}
             </div>
           ))}
         </div>
