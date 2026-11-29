@@ -21,6 +21,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/auth', require('../routes/auth'));
 app.use('/api/portal', require('../routes/portal'));
+app.use('/api/final-details', require('../routes/finalDetails'));
 app.use('/api/timeline', require('../routes/timeline'));
 app.use('/api/couple-files', require('../routes/coupleFiles'));
 let server, base;
@@ -92,6 +93,49 @@ test('couples see their own invoices with pay links, next steps and shared files
   assert.equal((await call('PATCH', `/api/couple-files/${hidden}/share`, { shared: true }, staff)).body.shared_with_couple, 1);
   assert.equal((await call('GET', '/api/portal/files', null, t)).body.length, 2);
 
+});
+
+test('portal Forms lists only outstanding questionnaires and an available Final Details Form', async () => {
+  const t = 'Bearer ' + (await call('POST', '/api/auth/couple-login', { email: 'ivy@x.test', password: 'our-wedding-2031' })).body.token;
+  const { bookingQuestionnaireFor, recordSystemSubmission } = require('../services/forms');
+  recordSystemSubmission('website-enquiry', id, { email: 'ivy@x.test' });
+  recordSystemSubmission('booking-request', id, { email: 'ivy@x.test' });
+  bookingQuestionnaireFor(id); // Even an outstanding booking questionnaire is kept out of Forms.
+
+  const assign = (title, coupleId, status) => {
+    const form = db.prepare('INSERT INTO forms (title) VALUES (?)').run(title).lastInsertRowid;
+    return db.prepare('INSERT INTO form_assignments (form_id, couple_id, status) VALUES (?, ?, ?)')
+      .run(form, coupleId, status).lastInsertRowid;
+  };
+  const pending = assign('Music questionnaire', id, 'pending');
+  assign('Answered questionnaire', id, 'completed');
+  assign('Another couple’s questionnaire', other, 'pending');
+  const listForms = async () => {
+    const result = await call('GET', '/api/portal/forms', null, t);
+    assert.equal(result.status, 200);
+    return result.body;
+  };
+
+  const token = 'f'.repeat(48);
+  db.prepare('INSERT INTO final_details (couple_id) VALUES (?)').run(id);
+  assert.deepEqual((await listForms()).map(f => f.assignment_id), [pending], 'a staff draft has no link');
+  db.prepare("UPDATE final_details SET access_token = ?, token_expires_at = datetime('now', '-1 day') WHERE couple_id = ?").run(token, id);
+  assert.deepEqual((await listForms()).map(f => f.assignment_id), [pending], 'an expired link is not offered');
+  const issued = await call('POST', `/api/final-details/couple/${id}/link`, {}, staff);
+  assert.equal(issued.status, 200);
+  assert.equal(issued.body.emailed, null);
+  const forms = await listForms();
+  assert.deepEqual(forms.map(f => f.title), ['Final Details Form', 'Music questionnaire']);
+  const [finalDetails, custom] = forms;
+  assert.equal(finalDetails.url, `/final-details/${tokenFromUrl(issued.body.link)}`);
+  assert.equal(custom.assignment_id, pending);
+  assert.deepEqual((await call('GET', '/api/portal/next-steps', null, t)).body[0], finalDetails);
+
+  assert.equal((await call('POST', `/api/portal/forms/${pending}`, { answers: {} }, t)).status, 200);
+  assert.deepEqual((await listForms()).map(f => f.title), ['Final Details Form']);
+  db.prepare("UPDATE final_details SET submitted_at = datetime('now') WHERE couple_id = ?").run(id);
+  assert.deepEqual(await listForms(), []);
+  db.prepare('DELETE FROM final_details WHERE couple_id = ?').run(id);
 });
 
 test('the weekend schedule is one plan: couples add, change and remove items; locked ones stay put; staff see who did what', async () => {

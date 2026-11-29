@@ -118,7 +118,7 @@ export default function PortalDashboard() {
                     <div className="text-sm font-medium text-slate-800">{st.title}</div>
                     {(st.due || st.detail) && <div className={`text-xs ${st.overdue ? 'text-red-600 font-medium' : 'text-slate-500'}`}>{st.detail || ''}{st.due ? `${st.overdue ? 'Overdue: was due' : 'Due'} ${format(parseISO(st.due), 'MMMM d, yyyy')}` : ''}</div>}
                   </div>
-                  {st.url && <a href={st.url} className="text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 px-4 py-2.5 sm:px-3 sm:py-1.5 rounded-lg">{st.kind === 'payment' ? 'Pay' : st.kind === 'contract' ? 'Sign' : 'Open'}</a>}
+                  {st.url && <a href={st.url} className="text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 px-4 py-2.5 sm:px-3 sm:py-1.5 rounded-lg">{{ payment: 'Pay', contract: 'Sign', final_details: 'Fill out' }[st.kind] || 'Open'}</a>}
                 </li>
               ))}
             </ul>
