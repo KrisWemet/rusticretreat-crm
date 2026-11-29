@@ -52,6 +52,28 @@ const TABS = [
   { key: 'files', label: 'Files & notes' },
 ]
 
+function ContactPhone({ phone, recipient }) {
+  if (!phone?.trim()) return 'Not provided'
+
+  const number = phone.replace(/[\s().-]/g, '')
+  const canText = /^\+?\d{7,15}$/.test(number)
+
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+      <a href={`tel:${phone}`} className="hover:underline">{phone}</a>
+      {canText && (
+        <a
+          href={`sms:${number}`}
+          aria-label={`Text ${recipient}`}
+          className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 px-2.5 text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+        >
+          Text
+        </a>
+      )}
+    </span>
+  )
+}
+
 export default function ClientDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -277,9 +299,9 @@ export default function ClientDetail() {
           <dl className="space-y-3">
             {[
               { label: couple.partner1_name ? `${couple.partner1_name}'s email` : 'Email', value: couple.email ? <a href={`mailto:${couple.email}`} className="text-rose-600 hover:underline">{couple.email}</a> : 'Not provided' },
-              { label: couple.partner1_name ? `${couple.partner1_name}'s phone` : 'Phone', value: couple.phone ? <a href={`tel:${couple.phone}`} className="hover:underline">{couple.phone}</a> : 'Not provided' },
+              { label: couple.partner1_name ? `${couple.partner1_name}'s phone` : 'Phone', value: <ContactPhone phone={couple.phone} recipient={couple.partner1_name || 'partner 1'} /> },
               { label: couple.partner2_name ? `${couple.partner2_name}'s email` : 'Partner 2 email', value: couple.partner2_email ? <a href={`mailto:${couple.partner2_email}`} className="text-rose-600 hover:underline">{couple.partner2_email}</a> : 'Not provided' },
-              { label: couple.partner2_name ? `${couple.partner2_name}'s phone` : 'Partner 2 phone', value: couple.partner2_phone ? <a href={`tel:${couple.partner2_phone}`} className="hover:underline">{couple.partner2_phone}</a> : 'Not provided' },
+              { label: couple.partner2_name ? `${couple.partner2_name}'s phone` : 'Partner 2 phone', value: <ContactPhone phone={couple.partner2_phone} recipient={couple.partner2_name || 'partner 2'} /> },
               { label: 'Created', value: couple.created_at ? format(parseISO(couple.created_at), 'MMM d, yyyy') : '—' },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between gap-4 text-sm">
