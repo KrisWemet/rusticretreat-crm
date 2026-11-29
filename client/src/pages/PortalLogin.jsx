@@ -42,7 +42,7 @@ export default function PortalLogin() {
     { icon: CurrencyDollarIcon, text: 'Payments and what is still due' },
     { icon: ClipboardDocumentCheckIcon, text: 'Final Details Form, forms and your checklist' },
     { icon: UserGroupIcon, text: 'Guest list, RSVPs and vendors' },
-    { icon: HeartIcon, text: 'Your weekend schedule, documents and messages' },
+    { icon: HeartIcon, text: 'Your weekend schedule and shared documents' },
   ]
 
   return (
@@ -64,7 +64,7 @@ export default function PortalLogin() {
           <div className="mb-auto">
             <h1 className="text-3xl font-bold text-white leading-tight mb-3">Your wedding,<br />beautifully planned</h1>
             <p className="text-rose-200 leading-relaxed mb-8">
-              Access all your planning tools in one place — checklists, guest lists, budget, and direct communication with our team.
+            Access your planning tools in one place, including checklists, guest lists, and your budget.
             </p>
             <div className="space-y-3">
               {features.map(({ icon: Icon, text }) => (

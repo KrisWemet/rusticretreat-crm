@@ -1,16 +1,16 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ClockIcon, MapPinIcon, UserIcon, PlusIcon, PencilIcon, TrashIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../../components/ui/Modal'
 import Input, { Select, Textarea } from '../../components/ui/Input'
 import { dayLabel, daysBetween } from '../../utils/files'
+import { VENUE_EMAIL_LINK } from '../../utils/venueContact'
 
 // The weekend schedule: one plan the couple and Rustic Retreat share. The
 // couple adds, moves and removes their own moments; staff see each change at
 // once. Items the venue locks (check-in, quiet hours, check-out) are shown with
-// a lock and can only be changed by messaging the venue.
+// a lock. Couples can contact the venue if those items need to change.
 
 // Times are stored written out ("3:30 PM"); an older record may hold "15:30".
 const clock = (t) => {
@@ -85,7 +85,7 @@ export default function Timeline() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="page-title">Your weekend schedule</h1>
-          <p className="page-subtitle max-w-xl">Your day-of timeline, hour by hour. Add, move or remove anything: Rustic Retreat sees your changes straight away. Items with a <LockClosedIcon className="inline w-3.5 h-3.5 -mt-0.5" aria-label="lock" /> are set by the venue; <Link to="/portal/messages" className="text-rose-600 hover:underline">message us</Link> if one needs to change.</p>
+          <p className="page-subtitle max-w-xl">Your day-of timeline, hour by hour. Rustic Retreat sees your changes as you make them. Items with a <LockClosedIcon className="inline w-3.5 h-3.5 -mt-0.5" aria-label="lock" /> are set by the venue. <a href={VENUE_EMAIL_LINK} className="text-rose-600 hover:underline">Email Rustic Retreat</a> or text your coordinator if one needs to change.</p>
         </div>
         <button className="btn-primary" onClick={() => openNew()}><PlusIcon className="w-4 h-4" /> Add to the schedule</button>
       </div>

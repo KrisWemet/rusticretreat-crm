@@ -20,10 +20,8 @@ export default function Messages() {
   const [loadError, setLoadError] = useState(null)
   const [sending, setSending] = useState(false)
   const [search, setSearch] = useState('')
-  const [config, setConfig] = useState({ portal_enabled: false, sms_enabled: false, email_enabled: true })
-  // 'email' sends the whole message to both partners (replies come back to the
-  // venue's inbox); 'sms' sends it to their phone; 'portal' only while the
-  // couple portal is switched on.
+  const [config, setConfig] = useState({ sms_enabled: false })
+  // Email replies come back to the venue inbox.
   const [channel, setChannel] = useState('email')
   const messagesEndRef = useRef(null)
   // Saved email templates (Settings → Email templates). Their {placeholders}
@@ -85,7 +83,7 @@ export default function Messages() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coupleParam])
 
-  // New replies (texts, portal messages) show up without reloading the page.
+  // New text replies show up without reloading the page when SMS is enabled.
   useEffect(() => {
     if (!selectedCouple) return
     const t = setInterval(() => {
@@ -154,7 +152,7 @@ export default function Messages() {
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-shrink-0">
         <div>
-          <h1 className="page-title">Messages</h1>
+          <h1 className="page-title">{config.sms_enabled ? 'Email and text clients' : 'Email clients'}</h1>
           <p className="page-subtitle">
             {totalUnread > 0 ? `${totalUnread} unread message${totalUnread > 1 ? 's' : ''}` : 'All messages read'}
             {' · '}To write to a couple for the first time, use “Email” on their client page.
@@ -261,7 +259,7 @@ export default function Messages() {
                     <div className="max-w-[85%] lg:max-w-lg">
                       <p className={`text-xs mb-1 text-slate-400 ${msg.sender_type === 'staff' ? 'text-right' : ''}`}>
                         {msg.sender_name}
-                        {msg.channel && msg.channel !== 'portal' && (
+                        {msg.channel && (
                           <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-medium align-middle">
                             {CHANNEL_LABEL[msg.channel] || msg.channel}
                           </span>
@@ -293,7 +291,6 @@ export default function Messages() {
                 <div className="flex flex-wrap items-center gap-2">
                   {channelButton('email', 'Email', hasEmail, hasEmail ? 'Email the whole message to both partners' : 'No email address on file')}
                   {config.sms_enabled && channelButton('sms', 'Text', canText, canText ? 'Send to their phone' : optedOut ? 'They replied STOP' : 'No phone number on file')}
-                  {config.portal_enabled && channelButton('portal', 'Portal message', true, 'Post in their wedding portal')}
                   <select
                     aria-label="Insert a saved email template"
                     value=""
@@ -325,8 +322,7 @@ export default function Messages() {
                     aria-label="Message"
                     placeholder={channel === 'sms'
                       ? `Text ${firstNames(selectedCouple)}...`
-                      : channel === 'email' ? `Email ${firstNames(selectedCouple)} — replies come back to your inbox...`
-                      : `Message ${firstNames(selectedCouple)}...`}
+                      : `Email ${firstNames(selectedCouple)} — replies come back to your inbox...`}
                     className="flex-1 input-field resize-y"
                   />
                   <button

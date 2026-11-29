@@ -29,7 +29,6 @@ import Budget from './pages/portal/Budget'
 import VendorList from './pages/portal/VendorList'
 import Timeline from './pages/portal/Timeline'
 import Weekend from './pages/portal/Weekend'
-import PortalMessages from './pages/portal/PortalMessages'
 import Documents from './pages/portal/Documents'
 import PortalPayments from './pages/portal/Payments'
 import PortalSettings from './pages/portal/Settings'
@@ -125,7 +124,7 @@ function App() {
             <Route path="forms" element={<PortalForms />} />
             <Route path="vendors" element={<VendorList />} />
             <Route path="timeline" element={<Timeline />} />
-            <Route path="messages" element={<PortalMessages />} />
+            <Route path="messages" element={<Navigate to="/portal/dashboard" replace />} />
             <Route path="documents" element={<Documents />} />
             <Route path="settings" element={<PortalSettings />} />
           </Route>

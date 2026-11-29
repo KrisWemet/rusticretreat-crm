@@ -44,7 +44,7 @@ export default function PortalAccessCard({ coupleId }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-semibold text-gray-900">Wedding portal</h2>
-          <p className="text-xs text-gray-500">Where the couple sees payments, their Final Details Form, documents you share, their schedule and messages.</p>
+          <p className="text-xs text-gray-500">Where the couple sees payments, their Final Details Form, documents you share and their schedule.</p>
         </div>
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${status[1]}`}>{status[0]}</span>
       </div>

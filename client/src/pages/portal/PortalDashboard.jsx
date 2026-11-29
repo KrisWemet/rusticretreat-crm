@@ -7,7 +7,6 @@ import {
   ClipboardDocumentCheckIcon,
   UserGroupIcon,
   CurrencyDollarIcon,
-  ChatBubbleLeftRightIcon,
   ClockIcon,
   BuildingStorefrontIcon,
   DocumentTextIcon,
@@ -69,7 +68,6 @@ export default function PortalDashboard() {
     { to: '/portal/budget', icon: CurrencyDollarIcon, label: 'Budget Tracker', description: `${budgetPct}% of budget used`, value: null, color: 'bg-emerald-100 text-emerald-600' },
     { to: '/portal/vendors', icon: BuildingStorefrontIcon, label: 'Vendors', description: 'Manage your vendors', value: null, color: 'bg-amber-100 text-amber-600' },
     { to: '/portal/timeline', icon: ClockIcon, label: 'Weekend schedule', description: 'Your day-of timeline, hour by hour', value: null, color: 'bg-orange-100 text-orange-600' },
-    { to: '/portal/messages', icon: ChatBubbleLeftRightIcon, label: 'Messages', description: 'Chat with venue staff', value: data?.unreadMessages || null, color: 'bg-pink-100 text-pink-600' },
     { to: '/portal/documents', icon: DocumentTextIcon, label: 'Documents', description: 'Contracts & files', value: null, color: 'bg-slate-100 text-slate-500' },
   ]
 
@@ -139,12 +137,11 @@ export default function PortalDashboard() {
       </div>
 
       {/* Quick stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {[
           { label: 'Guests Invited', value: data?.stats?.guests?.total || 0, sub: `${data?.stats?.guests?.accepted || 0} confirmed`, color: 'bg-blue-100 text-blue-600' },
           { label: 'Planning Done', value: `${checklistPct}%`, sub: `${data?.stats?.checklist?.completed || 0} of ${data?.stats?.checklist?.total || 0} tasks`, color: 'bg-violet-100 text-violet-600' },
           { label: 'Budget Used', value: `$${budgetSpent.toLocaleString()}`, sub: `of $${budgetTotal.toLocaleString()}`, color: budgetPct > 90 ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600' },
-          { label: 'Unread Messages', value: data?.unreadMessages || 0, sub: 'from venue staff', color: 'bg-rose-100 text-rose-600' },
         ].map(({ label, value, sub, color }) => (
           <div key={label} className="card p-4">
             <div className="text-xl font-bold text-slate-900">{value}</div>

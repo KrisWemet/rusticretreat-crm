@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast'
 import { downloadFile } from '../../utils/files'
+import { VENUE_EMAIL_LINK } from '../../utils/venueContact'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -231,7 +232,7 @@ export default function Documents() {
           <div>
             <p className="text-sm font-medium text-slate-700">Need a document or have questions?</p>
             <p className="text-sm text-slate-400 mt-0.5">
-              Contact your venue coordinator via the <a href="/portal/messages" className="text-rose-600 hover:text-rose-700 font-medium">Messages</a> section.
+              <a href={VENUE_EMAIL_LINK} className="text-rose-600 hover:underline">Email Rustic Retreat</a> or text your coordinator.
             </p>
           </div>
         </div>

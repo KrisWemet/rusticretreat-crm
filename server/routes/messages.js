@@ -5,11 +5,9 @@ const { authenticateToken, authenticateCouple } = require('../middleware/auth');
 const email = require('../services/email');
 const sms = require('../services/sms');
 
-const PORTAL_ENABLED = () => process.env.ENABLE_COUPLE_PORTAL === '1';
-
 // Which ways of reaching a couple are switched on, for the composer.
 router.get('/config', authenticateToken, (req, res) => {
-  res.json({ portal_enabled: PORTAL_ENABLED(), sms_enabled: sms.isConfigured(), email_enabled: email.isConfigured() });
+  res.json({ portal_enabled: false, sms_enabled: sms.isConfigured(), email_enabled: email.isConfigured() });
 });
 
 // Get all conversations (grouped by couple) - admin view
@@ -72,21 +70,18 @@ router.get('/:coupleId', authenticateToken, (req, res) => {
 // Send message (admin/staff)
 router.post('/:coupleId', authenticateToken, async (req, res) => {
   const { content, subject } = req.body;
-  // Email is the default while the portal is switched off: a portal message
-  // would sit where the couple cannot see it.
-  const channel = req.body.channel || (PORTAL_ENABLED() ? 'portal' : 'email');
+  // An older portal client that omitted a channel used to post in the portal.
+  // Require it to choose email explicitly instead of changing its destination.
+  const channel = req.body.channel || (process.env.ENABLE_COUPLE_PORTAL === '1' ? 'portal' : 'email');
   if (!content) return res.status(400).json({ error: 'Message content required' });
   if (!['sms', 'portal', 'email'].includes(channel)) return res.status(400).json({ error: 'Unknown channel' });
-  if (channel === 'portal' && !PORTAL_ENABLED()) {
-    return res.status(400).json({ error: 'The couple portal is switched off, so they would never see a portal message. Send it by email instead.' });
+  if (channel === 'portal') {
+    return res.status(410).json({ error: 'Portal messaging has ended. Contact the couple by email or text.' });
   }
 
   const couple = db.prepare('SELECT * FROM couples WHERE id = ?').get(req.params.coupleId);
   if (!couple) return res.status(404).json({ error: 'Couple not found' });
 
-  // Text and portal message are genuinely different acts, not two renderings of
-  // one. A portal message is stored and announced by a short "you have a
-  // message" email; a text IS the delivery, and the words go to the phone.
   const wantsSms = channel === 'sms';
 
   if (wantsSms) {
@@ -101,15 +96,14 @@ router.post('/:coupleId', authenticateToken, async (req, res) => {
     }
   }
 
-  const wantsEmail = channel === 'email';
-  if (wantsEmail && !couple.email && !couple.partner2_email) {
+  if (!wantsSms && !couple.email && !couple.partner2_email) {
     return res.status(400).json({ error: 'No email address on file for this couple.' });
   }
 
-  let delivery = null;
+  let delivery;
   if (wantsSms) {
     delivery = await sms.sendSms({ to: couple.phone || couple.partner2_phone, body: content });
-  } else if (wantsEmail) {
+  } else {
     // The whole message goes to both partners; replies come back to the venue.
     delivery = await email.sendCoupleMessage({
       to: [couple.email, couple.partner2_email].filter(Boolean),
@@ -133,21 +127,10 @@ router.post('/:coupleId', authenticateToken, async (req, res) => {
     wantsSms ? (delivery.sid || null) : null,
     // Recorded as it actually went, so a text or email that never left is
     // visible as such instead of sitting in the thread looking sent.
-    delivery ? (delivery.delivered ? 'sent' : 'failed') : null,
+    delivery.delivered ? 'sent' : 'failed',
   );
 
   const message = db.prepare('SELECT * FROM messages WHERE id = ?').get(result.lastInsertRowid);
-
-  if (channel === 'portal') {
-    // Notify couple by email
-    const preview = content.length > 200 ? content.slice(0, 197) + '...' : content;
-    email.sendNewMessageCouple({
-      to: couple.email,
-      coupleNames: `${couple.partner1_name} & ${couple.partner2_name}`,
-      senderName: req.user.name,
-      preview,
-    });
-  }
 
   // The result travels with the message so the composer can say plainly that a
   // text failed, rather than reporting success for something that never sent.
@@ -173,39 +156,13 @@ router.get('/portal/:coupleId', authenticateCouple, (req, res) => {
   res.json(messages);
 });
 
-// Couple portal: send message
+// Older portal tabs may still try to send a message.
 router.post('/portal/:coupleId', authenticateCouple, (req, res) => {
   if (req.couple.coupleId !== parseInt(req.params.coupleId)) {
     return res.status(403).json({ error: 'Access denied' });
   }
 
-  const { content } = req.body;
-  if (!content) return res.status(400).json({ error: 'Message content required' });
-
-  const senderName = `${req.couple.partner1_name} & ${req.couple.partner2_name}`;
-
-  const result = db.prepare(`
-    INSERT INTO messages (couple_id, sender_type, sender_name, content)
-    VALUES (?, 'couple', ?, ?)
-  `).run(req.params.coupleId, senderName, content);
-
-  const message = db.prepare('SELECT * FROM messages WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(message);
-
-  // Tell the venue. A couple's message used to wait in the CRM until someone
-  // happened to open Messages, and the portal tells couples to message us
-  // about anything the venue has locked. A burst of messages sends one email:
-  // none goes if this couple already has another unread one from the last
-  // 15 minutes (the venue was told about that one).
-  const earlier = db.prepare(`
-    SELECT 1 FROM messages WHERE couple_id = ? AND sender_type = 'couple' AND read_at IS NULL AND id != ?
-      AND created_at >= datetime('now', '-15 minutes')
-  `).get(req.params.coupleId, message.id);
-  if (!earlier) {
-    require('../services/email').sendCoupleMessageAdmin({ coupleId: Number(req.params.coupleId), coupleNames: senderName, content })
-      .then(r => { if (!r.delivered) console.error('[messages] venue not told of a couple message:', r.error); })
-      .catch(err => console.error('[messages] venue not told of a couple message:', err.message));
-  }
+  res.status(410).json({ error: 'Portal messaging has ended. Email Rustic Retreat or text your coordinator.' });
 });
 
 module.exports = router;

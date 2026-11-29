@@ -6,11 +6,12 @@ import {
   CheckCircleIcon,
   ClockIcon,
   ExclamationTriangleIcon,
-  ChatBubbleLeftRightIcon,
+  EnvelopeIcon,
   CreditCardIcon,
 } from '@heroicons/react/24/outline'
 import { CheckCircleIcon as CheckCircleSolid } from '@heroicons/react/24/solid'
 import { format, parseISO, isPast, isToday, differenceInDays } from 'date-fns'
+import { VENUE_EMAIL_LINK } from '../../utils/venueContact'
 
 export default function Payments() {
   const { getCoupleAxios } = useAuth()
@@ -191,11 +192,11 @@ export default function Payments() {
       {/* Help */}
       <div className="card border-slate-100 bg-slate-50/50 p-4">
         <div className="flex items-start gap-3">
-          <ChatBubbleLeftRightIcon className="w-5 h-5 text-slate-400 flex-shrink-0 mt-0.5" />
+          <EnvelopeIcon className="w-5 h-5 text-slate-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-medium text-slate-700">Questions about payments?</p>
             <p className="text-sm text-slate-400 mt-0.5">
-              Contact your coordinator via the <a href="/portal/messages" className="text-rose-600 hover:text-rose-700 font-medium">Messages</a> section.
+              <a href={VENUE_EMAIL_LINK} className="text-rose-600 hover:underline">Email Rustic Retreat</a> or text your coordinator.
             </p>
           </div>
         </div>

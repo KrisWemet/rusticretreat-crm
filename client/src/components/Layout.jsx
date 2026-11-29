@@ -9,19 +9,18 @@ import HelpPanel from './HelpPanel'
 export default function Layout() {
   const { user, loading, getAdminAxios } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
-  const [badges, setBadges] = useState({ unreadMessages: 0, pendingTasks: 0 })
+  const [pendingTasks, setPendingTasks] = useState(0)
   const location = useLocation()
 
-  // Sidebar badges: unread couple messages, and tasks due today or overdue.
+  // Sidebar badge for tasks due today or overdue.
   // Refreshed on navigation and every two minutes.
   useEffect(() => {
     if (!user) return
     let cancelled = false
     const load = async () => {
       try {
-        const api = getAdminAxios()
-        const [m, t] = await Promise.all([api.get('/api/messages/unread/count'), api.get('/api/analytics/today')])
-        if (!cancelled) setBadges({ unreadMessages: m.data?.count || 0, pendingTasks: t.data?.tasks_due?.length || 0 })
+        const { data } = await getAdminAxios().get('/api/analytics/today')
+        if (!cancelled) setPendingTasks(data?.tasks_due?.length || 0)
       } catch { /* badges are a convenience; never block the page */ }
     }
     load()
@@ -45,7 +44,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} unreadMessages={badges.unreadMessages} pendingTasks={badges.pendingTasks} />
+      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} pendingTasks={pendingTasks} />
 
       {/* Tap-away backdrop for the mobile drawer */}
       {navOpen && (

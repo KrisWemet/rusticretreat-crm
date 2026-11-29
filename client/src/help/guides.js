@@ -13,14 +13,14 @@ export const pageGuides = [
       'See "Today and this week": site tours, tasks due, payments due in the next 7 days, contracts waiting for a signature, forms not returned and weddings this week.',
       'See "Needs a follow-up": inquiries nobody has acted on yet.',
       'Click a stat card (New Leads, Pending Tasks, Upcoming) to open that filtered list.',
-      'Check Recent Clients, Recent Messages and Upcoming Weddings at a glance.',
+      'Check Recent Clients and Upcoming Weddings at a glance.',
     ],
     howTo: [
       {
         title: 'Clear your day from the dashboard',
         steps: [
           'Start at the top with "Today and this week" and click Open on each item to go straight to it.',
-          'Work down "Needs a follow-up": open each couple, reach out (phone, email or the Messages page), then click Mark contacted on their page.',
+          'Work down "Needs a follow-up": call, email or text each couple, then click Mark contacted on their client page.',
           'Anything you can\'t finish today, turn into a task so it shows up again.',
         ],
       },
@@ -355,9 +355,9 @@ export const pageGuides = [
   },
   {
     slug: 'messages',
-    title: 'Messages',
+    title: 'Emailing clients',
     path: '/messages',
-    summary: 'Write to couples by email from the CRM, and keep each conversation in one thread.',
+    summary: 'Email clients from their record. Their replies come to the venue inbox.',
     whatYouCanDo: [
       'Search conversations and open a couple\'s thread.',
       'Write an email with an optional subject; it is sent with the venue as the reply-to address.',
@@ -367,8 +367,8 @@ export const pageGuides = [
       {
         title: 'Email a couple',
         steps: [
-          'Open their conversation (or search for them).',
-          'Add a Subject if you like, write the message and click Send.',
+          'Open their client record and click Email.',
+          'Add a subject if you like, write the email and click Send.',
           'Their reply comes to the venue\'s inbox as normal email.',
         ],
       },
@@ -568,7 +568,7 @@ export const pageGuides = [
     whatYouCanDo: [
       'Change your password (at least 10 characters).',
       'Admins: invite someone to sign up (they choose their own password), send a login a link to choose a new password, or remove a login.',
-      'Email templates: write and edit the saved emails used on Messages, with placeholders such as {first_names}, {wedding_date} and {balance_owing}.',
+      'Email templates: write and edit saved emails with placeholders such as {first_names}, {wedding_date} and {balance_owing}.',
       'Venue Gmail (an admin connects it once): the CRM checks rusticretreatalberta@gmail.com every 5 minutes and saves emails to and from couples on their page (Emails tab). It only reads.',
       'Calendar sync (admins turn it on): a private address that shows weddings, holds, blocked dates and site tours in Google Calendar, Outlook or a phone.',
       'Final Details Form rates (admins change them): guests, tents and RVs included, the fee for each extra, the caps, GST on overages and how many days before check-in the form is due. They start as the rental agreement\'s Section 2.3 table.',
@@ -655,7 +655,7 @@ export const recipes = [
       'Needs a follow-up: contact each couple, then Mark contacted.',
       'Payments due and overdue: check your bank for e-Transfers and record any that arrived.',
       'Waiting for a signature and forms not returned: send a friendly nudge or Re-send the link.',
-      'Messages: answer anything new. Tasks: clear what\'s due, and add tasks for anything you put off.',
+      'Check the venue inbox for replies. Clear tasks that are due and add tasks for anything you put off.',
     ],
     links: ['dashboard', 'tasks', 'messages', 'payments'],
   },
@@ -740,7 +740,7 @@ export const recipes = [
       'Taking the numbers by phone instead? Click Fill it in for them, type the numbers, say who confirmed them, and Submit and lock.',
       'When it comes in (you get an email), check the numbers and click Approve. If anything is owing, that makes an overage invoice due on the form\'s due date; record the e-Transfer on Payments as usual. Only an admin can reopen a submitted form, and not once its invoice is paid.',
       'Event plan → Checklists: add the venue checklist so each deadline becomes a dated task.',
-      'Run of show, Guests, Vendors, Budget & checklist: these are the couple’s, built in their portal. Check where they are up to; changes are theirs to make (message them if something needs changing).',
+      'Run of show, Guests, Vendors, and Budget & checklist are managed by the couple in their portal. Email them if something needs changing.',
       'Event plan → The couple’s plans and notes: read what the couple wrote in their portal (first look, toasts, family needs). It prints on the event order.',
       'Guests: export the list (CSV) for the caterer if needed; RSVPs, meals and dietary needs print on the event order.',
       'Floor plans: New floor plan, then add tables, the dance floor and anything else, drag them into place and save. Select a table to seat guests at it.',
@@ -806,7 +806,7 @@ export const faq = [
   },
   {
     q: 'Is there a portal where couples log in?',
-    a: 'Yes, once it is switched on (ENABLE_COUPLE_PORTAL=1 in Railway). Send each couple their link from Wedding portal on their Overview tab. They get Our Weekend (dates, guests, each day at a glance, vendors, extras, and their own plans and notes), the weekend schedule they can edit, next steps with Pay and Sign buttons, payments, shared files, forms and messages. While it is off, couples use the emailed links for proposals, contracts, forms and payments.',
+    a: 'Yes, once it is switched on (ENABLE_COUPLE_PORTAL=1 in Railway). Send each couple their link from Wedding portal on their Overview tab. They get Our Weekend (dates, guests, each day at a glance, vendors, extras, and their own plans and notes), the weekend schedule they can edit, next steps with Pay and Sign buttons, payments, shared files and forms. Couples can email or text the venue with questions. While the portal is off, couples use the emailed links for proposals, contracts, forms and payments.',
   },
   {
     q: 'How do I see who changed something?',

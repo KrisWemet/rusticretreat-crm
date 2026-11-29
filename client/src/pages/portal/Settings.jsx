@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { KeyIcon, UserCircleIcon, CheckCircleIcon, PhoneIcon } from '@heroicons/react/24/outline'
-import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { VENUE_EMAIL_LINK } from '../../utils/venueContact'
 
 export default function Settings() {
   const { couple, getCoupleAxios } = useAuth()
@@ -94,7 +94,7 @@ export default function Settings() {
         </div>
         <p className="text-xs text-slate-500">
           Your emails ({[contact?.email, contact?.partner2_email].filter(Boolean).join(' and ') || '—'}) are how you sign in and where we send your documents.
-          To change one, <Link to="/portal/messages" className="text-rose-600 font-medium">message us</Link>.
+          To change one, <a href={VENUE_EMAIL_LINK} className="text-rose-600 hover:underline">email Rustic Retreat</a> or text your coordinator.
         </p>
         <button type="submit" disabled={savingPhones} className="btn-primary">{savingPhones ? 'Saving…' : 'Save phone numbers'}</button>
       </form>

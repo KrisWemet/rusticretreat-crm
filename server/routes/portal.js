@@ -220,11 +220,6 @@ router.get('/dashboard', authenticateCouple, (req, res) => {
     ORDER BY due_date ASC LIMIT 5
   `).all(req.couple.coupleId);
 
-  const unreadMessages = db.prepare(`
-    SELECT COUNT(*) as count FROM messages
-    WHERE couple_id = ? AND sender_type = 'staff' AND read_at IS NULL
-  `).get(req.couple.coupleId);
-
   // Remove password hash from response
   const { password_hash, ...coupleData } = couple;
 
@@ -237,7 +232,6 @@ router.get('/dashboard', authenticateCouple, (req, res) => {
       checklist: checklistStats
     },
     upcomingTasks,
-    unreadMessages: unreadMessages.count
   });
 });
 
@@ -276,7 +270,7 @@ router.get('/documents/admin/all', authenticateToken, (req, res) => {
 
 // Couple: change their portal password
 // Couple: their phone numbers. Emails are how they sign in and where signing
-// links go, so those are changed by the venue (Settings says to message us).
+// links go, so those are changed by the venue.
 router.get('/contact', authenticateCouple, (req, res) => {
   const c = db.prepare('SELECT partner1_name, partner2_name, email, partner2_email, phone, partner2_phone FROM couples WHERE id = ?').get(req.couple.coupleId);
   res.json(c || {});
