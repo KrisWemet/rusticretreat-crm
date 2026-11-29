@@ -11,7 +11,7 @@ export const pageGuides = [
     summary: 'Your starting point each day: what needs doing today, who needs a follow-up, and what is coming up.',
     whatYouCanDo: [
       'See "Today and this week": site tours, tasks due, payments due in the next 7 days, contracts waiting for a signature, forms not returned and weddings this week.',
-      'See "Needs a follow-up": enquiries nobody has acted on yet.',
+      'See "Needs a follow-up": inquiries nobody has acted on yet.',
       'Click a stat card (New Leads, Pending Tasks, Upcoming) to open that filtered list.',
       'Check Recent Clients, Recent Messages and Upcoming Weddings at a glance.',
     ],
@@ -27,15 +27,15 @@ export const pageGuides = [
     ],
     tips: [
       'The same list arrives as the morning summary email at about 7 am Alberta time — but only on days with something to report.',
-      'An enquiry stops showing under "Needs a follow-up" once it has a tour booked, a proposal sent, a booking, or you click Mark contacted.',
+      'An inquiry stops showing under "Needs a follow-up" once it has a tour booked, a proposal sent, a booking, or you click Mark contacted.',
     ],
-    related: ['morning-routine', 'enquiry-to-booking', 'clients'],
+    related: ['morning-routine', 'inquiry-to-booking', 'clients'],
   },
   {
     slug: 'clients',
     title: 'Clients & Leads',
     path: '/clients',
-    summary: 'Every couple the venue has heard from, from first enquiry to completed wedding.',
+    summary: 'Every couple the venue has heard from, from first inquiry to completed wedding.',
     whatYouCanDo: [
       'Search by name or email, and filter by status (lead, inquiry, booked, completed, cancelled).',
       'Add a couple by hand with Add Couple — for phone calls, walk-ins or referrals.',
@@ -61,10 +61,10 @@ export const pageGuides = [
       },
     ],
     tips: [
-      'Website enquiries arrive here on their own — you don\'t need to type them in.',
+      'Website inquiries arrive here on their own — you don\'t need to type them in.',
       'Status tracks where the couple is overall; the Sales Pipeline shows the same couples as columns.',
     ],
-    related: ['client-page', 'enquiry-to-booking', 'pipeline'],
+    related: ['client-page', 'inquiry-to-booking', 'pipeline'],
   },
   {
     slug: 'client-page',
@@ -89,7 +89,7 @@ export const pageGuides = [
     howTo: [
       { title: 'Plan the wedding weekend', recipe: 'plan-weekend' },
       {
-        title: 'Record that you\'ve followed up with a new enquiry',
+        title: 'Record that you\'ve followed up with a new inquiry',
         steps: [
           'Contact the couple however suits you.',
           'Click Mark contacted near the top. It shows "✓ Contacted" with the date; click it again to undo.',
@@ -112,13 +112,13 @@ export const pageGuides = [
       'Every change a couple makes to the run of show is listed in History on their Overview tab ("The couple changed…", "The couple added…"), so a changed ceremony time is never a surprise.',
             'Removing a table from a floor plan unseats the guests who were at it; they show again under "Not seated yet".',
     ],
-    related: ['plan-weekend', 'enquiry-to-booking', 'clients', 'payments'],
+    related: ['plan-weekend', 'inquiry-to-booking', 'clients', 'payments'],
   },
   {
     slug: 'pipeline',
     title: 'Sales Pipeline',
     path: '/pipeline',
-    summary: 'Your enquiries as columns — Inquiry, Tour, Proposal, Booked, Lost — so you can see where each couple is.',
+    summary: 'Your inquiries as columns — Inquiry, Tour, Proposal, Booked, Lost — so you can see where each couple is.',
     whatYouCanDo: [
       'Drag a card to another column on a computer.',
       'On a phone or tablet, use the Move to… menu on each card.',
@@ -138,7 +138,7 @@ export const pageGuides = [
       'Move couples to Lost when they go elsewhere — it keeps the other columns honest and feeds the conversion numbers in Analytics.',
       'Some moves happen for you: signing the contract marks the couple booked.',
     ],
-    related: ['enquiry-to-booking', 'clients'],
+    related: ['inquiry-to-booking', 'clients'],
   },
   {
     slug: 'tours',
@@ -165,7 +165,7 @@ export const pageGuides = [
       'Tours booked for this week appear on the dashboard and in the morning email, so they don\'t sneak up on you.',
       'A booked tour takes the couple off the "Needs a follow-up" list.',
     ],
-    related: ['enquiry-to-booking', 'calendar'],
+    related: ['inquiry-to-booking', 'calendar'],
   },
   {
     slug: 'proposals',
@@ -193,7 +193,7 @@ export const pageGuides = [
       'A sent proposal past its Valid Until date turns "expired" automatically overnight. Duplicate it to send a fresh one.',
       'Once a couple accepts, move on to the contract — accepting a proposal is not a signed booking.',
     ],
-    related: ['enquiry-to-booking', 'contracts', 'packages'],
+    related: ['inquiry-to-booking', 'contracts', 'packages'],
   },
   {
     slug: 'calendar',
@@ -272,7 +272,7 @@ export const pageGuides = [
       'When the last signature is in, the CRM marks the couple booked and creates the 25 / 25 / 50 payment schedule if they don\'t have invoices yet.',
       'Signed contracts can\'t be deleted — they are the venue\'s legal record.',
     ],
-    related: ['contract-recipe', 'enquiry-to-booking', 'payments'],
+    related: ['contract-recipe', 'inquiry-to-booking', 'payments'],
   },
   {
     slug: 'payments',
@@ -389,7 +389,7 @@ export const pageGuides = [
       'Add a task — pick a common follow-up shortcut or type your own, choose Due in and Priority, and link it to a couple.',
       'Assign tasks to a staff member.',
       'Mark done / Mark not done, edit, and filter by couple, due today or overdue.',
-      'Checklists: lists of to-dos timed from a couple\'s check-in, check-out, booking or enquiry date. Apply one to a couple, or set it to apply by itself when a couple enquires or books.',
+      'Checklists: lists of to-dos timed from a couple\'s check-in, check-out, booking or inquiry date. Apply one to a couple, or set it to apply by itself when a couple inquires or books.',
     ],
     howTo: [
       {
@@ -456,7 +456,7 @@ export const pageGuides = [
         title: 'See which marketing works',
         steps: [
           'Look at Referral Sources — it counts "How they heard about us" on each couple.',
-          'Compare with Package Performance and the conversion funnel to see which enquiries turn into weddings.',
+          'Compare with Package Performance and the conversion funnel to see which inquiries turn into weddings.',
         ],
       },
     ],
@@ -467,12 +467,12 @@ export const pageGuides = [
     slug: 'reports',
     title: 'Reports',
     path: '/reports',
-    summary: 'Money received, money still owed, weddings by year and enquiries by source, each downloadable as a CSV.',
+    summary: 'Money received, money still owed, weddings by year and inquiries by source, each downloadable as a CSV.',
     whatYouCanDo: [
       'Payments received between two dates, by month, with the GST included in them (5/105 of each amount, since totals include GST).',
       'Still owed: every unpaid invoice, grouped by how late it is. Cancelled and archived couples are left out.',
       'Weddings by year: dates, package, guests, paid and balance.',
-      'Enquiries by source: where couples heard about you, how many booked, and the booking rate.',
+      'Inquiries by source: where couples heard about you, how many booked, and the booking rate.',
       'Download any of these as a CSV, plus every couple\'s contact details.',
     ],
     howTo: [
@@ -600,17 +600,17 @@ export const pageGuides = [
     ],
     howTo: [],
     tips: ['Press the ? key on any page (when you\'re not typing) to open help for that page.'],
-    related: ['enquiry-to-booking'],
+    related: ['inquiry-to-booking'],
   },
 ]
 
 export const recipes = [
   {
-    slug: 'enquiry-to-booking',
-    title: 'New enquiry → booked wedding',
+    slug: 'inquiry-to-booking',
+    title: 'New inquiry → booked wedding',
     summary: 'The whole journey, and which page to use at each step.',
     steps: [
-      'An enquiry arrives — from the website on its own, or you add it with Add Couple on Clients & Leads. The venue gets an email.',
+      'An inquiry arrives — from the website on its own, or you add it with Add Couple on Clients & Leads. The venue gets an email.',
       'It shows under "Needs a follow-up" on the dashboard and in the morning email. The CRM does not email the couple for you — you reach out.',
       'Contact the couple, then click Mark contacted on their page (or book a tour, which also counts).',
       'Book a site tour on Site Tours; leave the confirmation email box ticked. Mark it completed after the visit.',
@@ -768,7 +768,7 @@ export const faq = [
   },
   {
     q: 'Why didn\'t the couple get an automatic follow-up email?',
-    a: 'On purpose. The CRM reminds you (dashboard and morning email) instead of emailing couples, so every enquiry gets a personal reply. Payment reminders are the only automatic emails couples get.',
+    a: 'On purpose. The CRM reminds you (dashboard and morning email) instead of emailing couples, so every inquiry gets a personal reply. Payment reminders are the only automatic emails couples get.',
   },
   {
     q: 'I archived a couple by mistake. Where did they go?',

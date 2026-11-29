@@ -1,6 +1,6 @@
-// Enquiries from the contact form on rusticretreatalberta.ca.
+// Inquiries from the contact form on rusticretreatalberta.ca.
 //
-// That page is "Book a Venue Tour", so every enquiry is a tour request, whether
+// That page is "Book a Venue Tour", so every inquiry is a tour request, whether
 // or not the couple suggested dates.
 //
 // That form posts to Formspree, which emails the venue, and also sends a copy
@@ -13,6 +13,8 @@
 
 const db = require('../db');
 const { recordSystemSubmission, BOOKING_QUESTIONS } = require('./forms');
+// Dates are Alberta's: an inquiry at 8 PM is that day's, not tomorrow's (UTC).
+const { albertaToday, albertaDayPlus } = require('./schedule');
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july',
   'august', 'september', 'october', 'november', 'december'];
@@ -55,11 +57,11 @@ function parseGuestCount(text) {
 }
 
 /**
- * Record one website enquiry. Returns { ok: true, coupleId, created } or
+ * Record one website inquiry. Returns { ok: true, coupleId, created } or
  * { ok: false, status, error }. A filled-in honeypot returns ok with no
  * couple, so bots get the same answer as people and learn nothing.
  */
-function recordWebsiteEnquiry(body = {}, now = new Date()) {
+function recordWebsiteInquiry(body = {}, now = new Date()) {
   if (clip(body._gotcha, 200)) return { ok: true, coupleId: null, created: false, ignored: true };
 
   const partner1 = [clip(body.partner1FirstName, 80), clip(body.partner1LastName, 80)].filter(Boolean).join(' ');
@@ -74,7 +76,7 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
   const guests = clip(body.guestCount, 100);
   const prefers = clip(body.preferredContact, 20);
   const message = clip(body.message, 5000);
-  const today = now.toISOString().slice(0, 10);
+  const today = albertaToday(now);
 
   const note = [
     `Website contact form, ${today}:`,
@@ -96,7 +98,7 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
     const existing = db.prepare('SELECT * FROM couples WHERE LOWER(email) = ?').get(email);
     let coupleId, created;
     if (existing) {
-      // A repeat enquiry adds to the record instead of being turned away.
+      // A repeat inquiry adds to the record instead of being turned away.
       coupleId = existing.id; created = false;
       // An archived couple who writes in again is back in the client list.
       db.prepare(`UPDATE couples SET notes = ?, phone = COALESCE(phone, ?), archived_at = NULL,
@@ -110,14 +112,14 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
       `).run(partner1, partner2, email, phone, parseWeddingDate(weddingText), note, parseGuestCount(guests)).lastInsertRowid;
     }
 
-    // Every website enquiry asks for a site tour, so it starts in the Tour column.
+    // Every website inquiry asks for a site tour, so it starts in the Tour column.
     db.prepare(`UPDATE couples SET pipeline_stage = 'tour' WHERE id = ? AND (pipeline_stage IS NULL OR pipeline_stage = 'inquiry')`).run(coupleId);
     const names = `${partner1} & ${partner2}`;
     const tourNote = tourDates ? `Dates suggested on the website: ${tourDates}` : 'Requested on the website; no dates suggested yet.';
     const openTour = db.prepare(`SELECT id, notes FROM tours WHERE couple_id = ? AND status IN ('requested', 'scheduled')
                                  ORDER BY id DESC LIMIT 1`).get(coupleId);
     if (openTour) {
-      // One open tour per couple: a repeat enquiry adds its dates to it.
+      // One open tour per couple: a repeat inquiry adds its dates to it.
       db.prepare('UPDATE tours SET notes = ? WHERE id = ?')
         .run(openTour.notes ? `${openTour.notes}\n${tourNote}` : tourNote, openTour.id);
     } else {
@@ -125,9 +127,9 @@ function recordWebsiteEnquiry(body = {}, now = new Date()) {
         .run(coupleId, names, email, phone, tourNote);
     }
     // The website promises a reply within 24 hours.
-    const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+    const tomorrow = albertaDayPlus(1, now);
     db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
-      .run('Follow up on website enquiry and book their tour',
+      .run('Follow up on website inquiry and book their tour',
         `${names} wrote in through the website contact form. The website promises a reply within 24 hours${prefers ? `; they prefer ${prefers}` : ''}. After their tour, send the booking questionnaire from their client page (Forms).`,
         coupleId, tomorrow);
     // The answers as an editable form response on the couple's record.
@@ -203,7 +205,7 @@ function recordBookingRequest(body = {}, now = new Date()) {
   let checkout = parseDayFirst(body.checkoutDate);
   if (checkin && checkout && checkout < checkin) checkout = null;
   const heard = clip(body.heardAbout, 200) || null;
-  const today = now.toISOString().slice(0, 10);
+  const today = albertaToday(now);
 
   const answers = BOOKING_FIELDS
     .map(([key, label]) => [label, clip(body[key], 2000)])
@@ -235,7 +237,7 @@ function recordBookingRequest(body = {}, now = new Date()) {
 
     const summary = [clip(body.package, 100), clip(body.checkinDate, 20) && `check-in ${clip(body.checkinDate, 20)}`,
       clip(body.guestCount, 60) && `${clip(body.guestCount, 60)} guests`].filter(Boolean).join(', ');
-    const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+    const tomorrow = albertaDayPlus(1, now);
     db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
       .run('Review booking request and send the contract',
         `${partner1} & ${partner2} sent a booking request through the website${summary ? ` (${summary})` : ''}. Check the dates are free, then Contracts → New Contract: the agreement fills in from their answers, which are also in the client notes.`,
@@ -275,7 +277,7 @@ function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
   };
   const replace = early ? ['wedding_date', 'venue_package', 'guest_count', 'checkin_date', 'checkout_date'] : [];
   const sets = Object.keys(v).map(k => (replace.includes(k) ? `${k} = COALESCE(?, ${k})` : `${k} = COALESCE(${k}, ?)`));
-  const today = now.toISOString().slice(0, 10);
+  const today = albertaToday(now);
   const lines = BOOKING_FIELDS.map(([key, label]) => [label, clip(answers[key], 2000)]).filter(([, x]) => x).map(([l, x]) => `${l}: ${x}`);
   const note = [`Booking questionnaire (sent from the CRM), ${today}:`, ...lines].join('\n');
   const names = `${c.partner1_name} & ${c.partner2_name}`;
@@ -288,7 +290,7 @@ function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
     const open = db.prepare("SELECT id FROM tasks WHERE couple_id = ? AND title = 'Review booking questionnaire and send the contract' AND COALESCE(completed, 0) = 0").get(coupleId);
     if (!open && early) {
       const summary = [clip(answers.package, 100), checkin && `check-in ${checkin}`, guestCount && `${guestCount} guests`].filter(Boolean).join(', ');
-      const tomorrow = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
+      const tomorrow = albertaDayPlus(1, now);
       db.prepare(`INSERT INTO tasks (title, description, couple_id, due_date, priority) VALUES (?, ?, ?, ?, 'high')`)
         .run('Review booking questionnaire and send the contract',
           `${names} filled in the booking questionnaire${summary ? ` (${summary})` : ''}. Check the dates are free, then Contracts → New Contract: the agreement fills in from their answers (under Forms on their client page).`,
@@ -300,4 +302,4 @@ function applyBookingQuestionnaire(coupleId, answers = {}, now = new Date()) {
   return { coupleNames: names, email: c.email, answers: mailAnswers };
 }
 
-module.exports = { recordWebsiteEnquiry, recordBookingRequest, applyBookingQuestionnaire, parseWeddingDate, parseDayFirst, parseGuestCount };
+module.exports = { recordWebsiteInquiry, recordBookingRequest, applyBookingQuestionnaire, parseWeddingDate, parseDayFirst, parseGuestCount };

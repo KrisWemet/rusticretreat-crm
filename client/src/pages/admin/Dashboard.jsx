@@ -220,7 +220,7 @@ export default function Dashboard() {
                 </div>
                 <div className="text-right flex-shrink-0">
                   <div className="text-xs font-medium text-violet-700">Needs a follow-up</div>
-                  <div className="text-xs text-slate-400">{c.days_old === 0 ? 'enquired today' : `enquired ${c.days_old} day${c.days_old === 1 ? '' : 's'} ago`}</div>
+                  <div className="text-xs text-slate-400">{c.inquired ? `inquired ${c.inquired}` : `inquired ${c.days_old} day${c.days_old === 1 ? '' : 's'} ago`}</div>
                 </div>
               </Link>
             ))}

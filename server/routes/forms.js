@@ -43,7 +43,7 @@ router.post('/public/:token', publicLimiter, (req, res) => {
   if (full.form.system_key === 'booking-request') {
     // The booking questionnaire fills the couple's record and asks staff to
     // send a proposal, as the website's version does.
-    const notice = require('../services/websiteEnquiry').applyBookingQuestionnaire(a.couple_id, forms.answersByKey(a.id));
+    const notice = require('../services/websiteInquiry').applyBookingQuestionnaire(a.couple_id, forms.answersByKey(a.id));
     if (notice) Promise.resolve(email.sendWebsiteSubmissionAdmin({ kind: 'booking-request', coupleId: a.couple_id, ...notice })).catch(() => {});
     return res.json({ success: true });
   }

@@ -4,7 +4,7 @@ const db = require('../db');
 const { defaultEndDate } = require('../services/bookingRules');
 const email = require('../services/email');
 const rateLimit = require('../middleware/rateLimit');
-const { recordWebsiteEnquiry, recordBookingRequest } = require('../services/websiteEnquiry');
+const { recordWebsiteInquiry, recordBookingRequest } = require('../services/websiteInquiry');
 
 // Rustic Retreat hosts weddings June through September only.
 const SEASON_MONTHS = [6, 7, 8, 9];
@@ -134,12 +134,12 @@ router.post('/', rateLimit({ windowMs: 3600000, max: 5 }), (req, res) => {
 
 // The website asks the CRM to email the venue by sending _notify=1. Older
 // versions of the site (which still email through Formspree themselves) don't,
-// so the venue never gets the same enquiry twice while the two update. The
+// so the venue never gets the same inquiry twice while the two update. The
 // reply says whether that email went out; if it didn't, the site falls back to
 // Formspree so the venue is always told.
 async function respondToWebsite(req, res, kind, result) {
   if (!result.ok) return res.status(result.status).json({ error: result.error });
-  // A brand-new enquiry gets any checklist the owner set to apply on enquiry.
+  // A brand-new inquiry gets any checklist the owner set to apply on inquiry.
   if (result.created && result.coupleId) require('../services/taskTemplates').autoApply(result.coupleId, 'on_enquiry');
   if (result.ignored || req.body._notify !== '1') return res.status(201).json({ success: true, notified: !!result.ignored });
   const mail = await email.sendWebsiteSubmissionAdmin({ kind, coupleId: result.coupleId, ...result.notice });
@@ -152,7 +152,7 @@ async function respondToWebsite(req, res, kind, result) {
 // inquiry client with a requested tour and a follow-up task. Formspree still
 // sends the email, so this one sends none.
 router.post('/website', rateLimit({ windowMs: 3600000, max: 10, name: 'website-enquiry' }), (req, res) =>
-  respondToWebsite(req, res, 'website-enquiry', recordWebsiteEnquiry(req.body)));
+  respondToWebsite(req, res, 'website-enquiry', recordWebsiteInquiry(req.body)));
 
 // ── Public: copy of the website's 2026/2027 booking-request forms ─────────────
 // Same arrangement as the contact form: Formspree emails the venue, and this

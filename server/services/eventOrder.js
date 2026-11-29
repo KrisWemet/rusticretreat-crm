@@ -83,7 +83,7 @@ function buildEventOrder(coupleId) {
       summary: summarize(planItems), seated_total: Object.values(seated).reduce((a, b) => a + b, 0) };
   });
 
-  // Forms the couple returned, minus the website's own enquiry copies, which
+  // Forms the couple returned, minus the website's own inquiry copies, which
   // are sales history rather than instructions for the day.
   const forms = db.prepare(`SELECT fa.id, f.title, fa.submitted_at FROM form_assignments fa JOIN forms f ON f.id = fa.form_id
     WHERE fa.couple_id = ? AND fa.status = 'completed' AND f.system_key IS NULL ORDER BY fa.submitted_at`).all(coupleId)

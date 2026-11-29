@@ -193,7 +193,7 @@ router.get('/attention', authenticateToken, (req, res) => {
     LIMIT 10
   `).all();
 
-  // Enquiries nobody has followed up yet (no tour, proposal, booking or
+  // Inquiries nobody has followed up yet (no tour, proposal, booking or
   // "contacted" mark). Couples are never nudged automatically, so this list is
   // how the venue knows who to call.
   const followUps = require('../services/leadNurture').needsFollowUp().slice(0, 10);

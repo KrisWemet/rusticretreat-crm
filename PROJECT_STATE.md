@@ -51,7 +51,7 @@ anyone who wants them. The agreement's setup/teardown times start at the
 standard 8:00 AM / 8:00 PM (owner: how couples use their window is up to
 them). On the questionnaire, check-in + package fills
 check-out (`FormFields.jsx`, `utils/packageDates.js`). When a couple submits
-it on their private link, `applyBookingQuestionnaire` (services/websiteEnquiry.js)
+it on their private link, `applyBookingQuestionnaire` (services/websiteInquiry.js)
 fills their record: before they are booked their answers replace the date,
 package, guests and requested stay (`couples.checkin_date`/`checkout_date`);
 after that they only fill gaps. Website dates arrive day first (DD/MM/YYYY) and
@@ -113,7 +113,7 @@ nobody could use them. Each couple's page now has tabs (`?tab=` in the URL):
 | Files & notes | files in `couple_files` (DB, like contract files), dated `couple_notes` | `routes/coupleFiles.js`, `routes/notes.js` |
 
 Venue-wide: vendor directory (Vendors page), checklist templates timed from
-check-in/check-out/booked/enquiry (`services/taskTemplates.js`; Tasks →
+check-in/check-out/booked/inquiry (`services/taskTemplates.js`; Tasks →
 Checklists), email templates with `{placeholders}` (`services/mergeFields.js`;
 Settings, used in Messages), a private iCal feed (`services/icsFeed.js`;
 Settings → Calendar sync) and a Reports page with CSVs (`routes/reports.js`).
@@ -242,6 +242,16 @@ cookie yet, so both paths are on both lists. Likewise `/forgot-password` (+ its
 API) and the **Final Details Form** (`/final-details/`, API
 `/api/final-details/public/`). Verified 2026-11-27 with the gate on, in a
 browser with no cookie.
+
+### Spelling: "inquiry", never "enquiry" (Canadian English)
+
+Owner, Nov 2026. All visible text says inquiry/inquired. A few stored codes
+still spell it the old way on purpose, because live rows and the website use
+them: the form key `website-enquiry`, the checklist value `on_enquiry`, the
+checklist date anchor `enquiry` (all in SQLite CHECKs or saved rows), and the
+website's `VITE_CRM_ENQUIRY_BASE`. Don't rename those without a migration.
+Text already saved before the change (old notes, task titles, checklist
+names) keeps its wording.
 
 ### The couple portal is the couple's: staff can look, not change
 
@@ -387,7 +397,7 @@ showing state that changes off-screen.
 
 ### Requiring a field means providing somewhere to enter it
 
-Partner 2's email became required for signing, but the public enquiry form never
+Partner 2's email became required for signing, but the public inquiry form never
 collects one and the client detail page had no field — so every couple arriving
 through the website could never be given a contract, with nowhere to fix it.
 When you make something required, check every path that creates the record.
@@ -689,12 +699,12 @@ the layer order (areas → floors → tables → labels, so a table on the dance
 floor stays clickable) exist in both. **A new element type means editing both.**
 Seats live on the guest; saving a plan without a table unseats its guests.
 
-### Checklists apply from every enquiry and booking path
+### Checklists apply from every inquiry and booking path
 
 `autoApply(coupleId, 'on_booking' | 'on_enquiry')` is called after proposal
 acceptance, the final contract signature (not on a date clash), staff saving a
 booking, the website forms, `/inquire`, and staff Add Couple. It never throws.
-A new path that books or creates an enquiry must call it too. Tasks remember
+A new path that books or creates an inquiry must call it too. Tasks remember
 `template_item_id`, which is how applying twice adds nothing. Checklists remind
 staff only — the owner's rule is "remind me, not them".
 

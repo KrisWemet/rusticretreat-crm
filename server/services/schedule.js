@@ -26,6 +26,26 @@ function albertaNow(at = new Date()) {
   return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 const albertaToday = (at) => albertaNow(at).day;
+// The Alberta calendar day `days` after today's (YYYY-MM-DD).
+function albertaDayPlus(days, at = new Date()) {
+  const d = new Date(`${albertaToday(at)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+// When something happened, said the way a person in Alberta would say it:
+// "today at 8:02 PM", "yesterday at 8:02 PM", "3 days ago (Wed, Nov 25)".
+// `when` is a SQLite UTC timestamp ("2026-11-29 03:02:51") or a Date.
+function albertaWhen(when, at = new Date()) {
+  const t = when instanceof Date ? when : new Date(String(when).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(when)) ? '' : 'Z'));
+  if (Number.isNaN(t.getTime())) return '';
+  const day = albertaToday(t);
+  const days = Math.round((Date.parse(`${albertaToday(at)}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`)) / 86400000);
+  const time = t.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  if (days <= 0) return `today at ${time}`;
+  if (days === 1) return `yesterday at ${time}`;
+  const date = t.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+  return `${days} days ago (${date})`;
+}
 
 const jobs = [];
 // `until` (optional) is the last hour a missed run may still catch up in:
@@ -86,4 +106,4 @@ function jobStatus() {
   return db.prepare('SELECT * FROM job_runs ORDER BY name').all();
 }
 
-module.exports = { registerJob, tick, startScheduler, setFailureHandler, jobStatus, albertaNow, albertaToday, _jobs: jobs };
+module.exports = { registerJob, tick, startScheduler, setFailureHandler, jobStatus, albertaNow, albertaToday, _jobs: jobs, albertaDayPlus, albertaWhen };

@@ -12,7 +12,7 @@ const ANCHORS = {
   checkin: 'check-in day',
   checkout: 'check-out day',
   booked: 'the day they booked',
-  enquiry: 'the day they enquired',
+  enquiry: 'the day they inquired',
 };
 
 // SQLite timestamps are UTC; the day that matters is Alberta's.
@@ -53,8 +53,8 @@ function applyTemplate(templateId, coupleId) {
   return { template: tpl.name, created, skipped };
 }
 
-// Called where couples enquire or book. Never throws: a checklist is a
-// convenience and must not undo the enquiry or booking that triggered it.
+// Called where couples inquire or book. Never throws: a checklist is a
+// convenience and must not undo the inquiry or booking that triggered it.
 function autoApply(coupleId, trigger) {
   try {
     return db.prepare('SELECT id FROM task_templates WHERE auto_apply = ?').all(trigger)

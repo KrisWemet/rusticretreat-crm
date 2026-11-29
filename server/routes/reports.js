@@ -127,7 +127,7 @@ router.get('/bookings', authenticateToken, (req, res) => {
     paid: r2(live.reduce((s, r) => s + r.paid, 0)), balance: r2(live.reduce((s, r) => s + r.balance, 0)) });
 });
 
-// Enquiries in a date range by where they heard about the venue, and how many booked.
+// Inquiries in a date range by where they heard about the venue, and how many booked.
 router.get('/leads', authenticateToken, (req, res) => {
   const { from, to } = range(req);
   const rows = db.prepare(`SELECT c.id, c.partner1_name, c.partner2_name, c.email, c.status, c.pipeline_stage, c.referral_source, c.created_at, c.wedding_date,
@@ -135,10 +135,10 @@ router.get('/leads', authenticateToken, (req, res) => {
     FROM couples c`).all()
     .map(r => ({ ...r, day: paidDay(r.created_at) }))
     .filter(r => r.day && r.day >= from && r.day <= to)
-    .map(r => ({ couple_id: r.id, couple: names(r), email: r.email, enquired: r.day, source: r.referral_source || 'Not recorded',
+    .map(r => ({ couple_id: r.id, couple: names(r), email: r.email, inquired: r.day, source: r.referral_source || 'Not recorded',
       status: r.status, outcome: ['booked', 'completed'].includes(r.status) ? 'Won' : (r.status === 'cancelled' || r.pipeline_stage === 'lost') ? 'Lost' : 'Open',
       wedding_date: r.wedding_date || '', value: r2(r.value) }))
-    .sort((a, b) => a.enquired.localeCompare(b.enquired));
+    .sort((a, b) => a.inquired.localeCompare(b.inquired));
   const bySource = {};
   for (const r of rows) {
     const s = bySource[r.source] = bySource[r.source] || { source: r.source, leads: 0, won: 0, lost: 0, open: 0, value: 0 };
@@ -147,8 +147,8 @@ router.get('/leads', authenticateToken, (req, res) => {
   const sources = Object.values(bySource).map(s => ({ ...s, value: r2(s.value), conversion: s.leads ? Math.round((s.won / s.leads) * 100) : 0 }))
     .sort((a, b) => b.leads - a.leads);
   if (req.query.format === 'csv') {
-    return sendCsv(res, `leads-${from}-to-${to}.csv`, ['Enquired', 'Couple', 'Email', 'Heard about us', 'Status', 'Outcome', 'Wedding date', 'Booked value'],
-      rows.map(r => [r.enquired, r.couple, r.email, r.source, r.status, r.outcome, r.wedding_date, r.value.toFixed(2)]));
+    return sendCsv(res, `leads-${from}-to-${to}.csv`, ['Inquired', 'Couple', 'Email', 'Heard about us', 'Status', 'Outcome', 'Wedding date', 'Booked value'],
+      rows.map(r => [r.inquired, r.couple, r.email, r.source, r.status, r.outcome, r.wedding_date, r.value.toFixed(2)]));
   }
   const won = rows.filter(r => r.outcome === 'Won').length;
   res.json({ from, to, rows, sources, total: rows.length, won, conversion: rows.length ? Math.round((won / rows.length) * 100) : 0 });

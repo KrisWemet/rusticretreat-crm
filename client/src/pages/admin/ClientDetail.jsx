@@ -85,7 +85,7 @@ export default function ClientDetail() {
 
   useEffect(() => { getAdminAxios().get('/api/packages').then(r => setPackages(r.data)).catch(() => {}) }, [])
 
-  // Marks an enquiry as personally followed up, which takes it off the
+  // Marks an inquiry as personally followed up, which takes it off the
   // dashboard's "Needs a follow-up" list.
   const toggleContacted = async (contacted) => {
     try {

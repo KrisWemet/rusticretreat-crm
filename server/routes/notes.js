@@ -5,7 +5,7 @@ const { authenticateToken } = require('../middleware/auth');
 
 // A couple's notes log: who wrote what, when, and how the conversation
 // happened. The single notes box on the couple stays as it was (the website
-// writes enquiry answers into it); this keeps a dated history beside it.
+// writes inquiry answers into it); this keeps a dated history beside it.
 
 const KINDS = ['note', 'call', 'email', 'meeting', 'visit'];
 

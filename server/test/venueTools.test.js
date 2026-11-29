@@ -1,5 +1,5 @@
 // Venue-wide tools: the vendor directory, checklist templates (and their
-// automatic use on enquiry and booking), and email templates with placeholders.
+// automatic use on inquiry and booking), and email templates with placeholders.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -90,8 +90,8 @@ test('the seeded checklist follows the agreement’s deadlines and applies once'
   assert.ok(r.body.skipped.every(s => /no wedding date|not booked/.test(s.reason)), 'nothing is guessed without a date');
 });
 
-test('checklists: edits keep item identity, and auto-apply fires on booking and enquiry only when set', async () => {
-  let r = await call('POST', '/api/task-templates', { name: 'Enquiry follow-ups', auto_apply: 'on_enquiry', items: [
+test('checklists: edits keep item identity, and auto-apply fires on booking and inquiry only when set', async () => {
+  let r = await call('POST', '/api/task-templates', { name: 'Inquiry follow-ups', auto_apply: 'on_enquiry', items: [
     { title: 'Call them', anchor: 'enquiry', offset_days: 1, priority: 'high' },
     { title: '', anchor: 'enquiry' },
   ] });

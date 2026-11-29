@@ -41,7 +41,7 @@ router.get('/', authenticateToken, (req, res) => {
   res.json(couples);
 });
 
-// Enquiries nobody has followed up yet (see services/leadNurture.js)
+// Inquiries nobody has followed up yet (see services/leadNurture.js)
 router.get('/follow-ups', authenticateToken, (req, res) => {
   res.json(require('../services/leadNurture').needsFollowUp());
 });
@@ -88,7 +88,7 @@ router.post('/', authenticateToken, (req, res) => {
       venue_package || null, status || 'lead', notes || null, 0, referral_source || null, guests(guest_count));
 
     const couple = db.prepare('SELECT * FROM couples WHERE id = ?').get(result.lastInsertRowid);
-    // A couple added by hand as an enquiry gets any checklist set to apply on enquiry.
+    // A couple added by hand as an inquiry gets any checklist set to apply on inquiry.
     if (['lead', 'inquiry'].includes(couple.status)) require('../services/taskTemplates').autoApply(couple.id, 'on_enquiry');
     res.status(201).json(couple);
   } catch (err) {
@@ -189,7 +189,7 @@ router.patch('/:id/stage', authenticateToken, (req, res) => {
   res.json(db.prepare('SELECT * FROM couples WHERE id = ?').get(req.params.id));
 });
 
-// Mark an enquiry as personally followed up (or undo it)
+// Mark an inquiry as personally followed up (or undo it)
 router.patch('/:id/contacted', authenticateToken, (req, res) => {
   const couple = db.prepare('SELECT id FROM couples WHERE id = ?').get(req.params.id);
   if (!couple) return res.status(404).json({ error: 'Couple not found' });

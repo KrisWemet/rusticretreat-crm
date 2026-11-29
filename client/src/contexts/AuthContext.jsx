@@ -12,7 +12,7 @@ const PUBLIC_ROUTES = [
   /^\/sign\//,       // contract signing links
   /^\/proposal\//,   // proposal review links
   /^\/form\//,       // private form links sent to couples
-  /^\/inquire\/?$/,  // public enquiry form
+  /^\/inquire\/?$/,  // public inquiry form
   /^\/signup\//,     // staff choosing a password from their invite link
   /^\/forgot-password\/?$/, // staff asking for a reset link
   /^\/final-details\//, // the couple's Final Details Form link
@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
     const isPortalLoginRoute = location.pathname === '/portal/login'
     // Routes reached by people who are not and never will be logged in: a couple
     // opening their contract signing link, a couple viewing a proposal, and the
-    // public enquiry form. Without this the guard bounced all three to the staff
+    // public inquiry form. Without this the guard bounced all three to the staff
     // login screen, which made every signing link we emailed a dead end — the
     // API was answering correctly the whole time, so it only showed up by
     // opening one of those links in a browser with no session.
