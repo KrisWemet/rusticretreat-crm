@@ -185,6 +185,8 @@ async function sendMorningSummary(s) {
   add('Tours later this week', s.tours_week.map(t => `${fmtDay(t.scheduled_at)} ${fmtTime(t.scheduled_at)} — ${t.name}`), '/tours');
   add('Needs a follow-up', s.follow_ups.map(c =>
     `${c.couple_names} — inquired ${c.inquired || `${c.days_old} days ago`}${c.email ? ` (${c.email})` : ''}`), '/dashboard');
+  add('Emails waiting for a reply', (s.emails_waiting || []).map(c =>
+    `${c.couple_names} — emailed ${require('./schedule').albertaWhen(c.last_in)}${c.subject ? ` ("${c.subject}")` : ''}`), '/dashboard');
   add('Tasks due', s.tasks_due.map(t => `${t.overdue ? 'OVERDUE ' : ''}${t.title}${t.couple_names ? ` — ${t.couple_names}` : ''}${t.overdue ? ` (was due ${fmtDay(t.due_date)})` : ''}`), '/tasks');
   add('Payments due this week', s.payments_due.map(p =>
     `${p.overdue ? 'OVERDUE ' : ''}${p.couple_names} — ${p.description}, $${money(p.amount)} due ${fmtDay(p.due_date)}`), '/payments');

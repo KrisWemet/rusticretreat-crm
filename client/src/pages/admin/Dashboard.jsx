@@ -82,7 +82,7 @@ export default function Dashboard() {
   const [upcomingBookings, setUpcomingBookings] = useState([])
   const [recentMessages, setRecentMessages] = useState([])
   const [pendingTasks, setPendingTasks] = useState([])
-  const [attention, setAttention] = useState({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [] })
+  const [attention, setAttention] = useState({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [], emails_waiting: [] })
   const [today, setToday] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -134,7 +134,7 @@ export default function Dashboard() {
         setRecentMessages(messages.filter(m => m.sender_type === 'couple').slice(-4).reverse())
         setPendingTasks([...dueTasks].sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999')).slice(0, 5))
         setToday(todayRes.data)
-        setAttention({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [], ...(attentionRes.data || {}) })
+        setAttention({ expiring_proposals: [], stalled_proposals: [], overdue_invoices: [], needs_follow_up: [], emails_waiting: [], ...(attentionRes.data || {}) })
       } catch (e) {
         // Surface this. A bare console.error here hid a broken dashboard for
         // weeks: every stat silently fell back to a dash and looked plausible.
@@ -156,7 +156,16 @@ export default function Dashboard() {
   ]
 
   // Overdue payments are listed in the Today panel above, so not repeated here.
-  const attentionCount = attention.needs_follow_up.length + attention.expiring_proposals.length + attention.stalled_proposals.length
+  const attentionCount = attention.needs_follow_up.length + attention.emails_waiting.length + attention.expiring_proposals.length + attention.stalled_proposals.length
+
+  // A couple's email that needs no answer ("Thanks!") leaves the list until they write again.
+  const noReplyNeeded = async (c) => {
+    try {
+      await getAdminAxios().post(`/api/gmail/couple/${c.id}/handled`)
+      setAttention(a => ({ ...a, emails_waiting: a.emails_waiting.filter(x => x.id !== c.id) }))
+      toast.success('Taken off the list')
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not update') }
+  }
 
   if (loading) {
     return (
@@ -223,6 +232,20 @@ export default function Dashboard() {
                   <div className="text-xs text-slate-400">{c.inquired ? `inquired ${c.inquired}` : `inquired ${c.days_old} day${c.days_old === 1 ? '' : 's'} ago`}</div>
                 </div>
               </Link>
+            ))}
+            {attention.emails_waiting.map(c => (
+              <div key={`ew-${c.id}`} className="flex items-start gap-3 px-5 py-3 hover:bg-amber-50 transition-colors">
+                <div className="w-2 h-2 rounded-full bg-sky-400 mt-1.5 flex-shrink-0" />
+                <Link to={`/clients/${c.id}?tab=emails`} className="flex-1 min-w-0">
+                  <div className="text-xs font-semibold text-slate-700">{c.partner1_name} &amp; {c.partner2_name}</div>
+                  <div className="text-xs text-slate-500 truncate">{c.subject || '(no subject)'}</div>
+                </Link>
+                <div className="text-right flex-shrink-0">
+                  <div className="text-xs font-medium text-sky-700">Email waiting for a reply</div>
+                  <div className="text-xs text-slate-400">since {new Date(c.last_in.replace(' ', 'T') + 'Z').toLocaleString('en-US', { timeZone: 'America/Edmonton', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>
+                  <button type="button" onClick={() => noReplyNeeded(c)} className="text-xs text-slate-500 hover:text-slate-800 underline">No reply needed</button>
+                </div>
+              </div>
             ))}
             {attention.expiring_proposals.map(p => (
               <Link key={`ep-${p.id}`} to="/proposals" className="flex items-start gap-3 px-5 py-3 hover:bg-amber-50 transition-colors">

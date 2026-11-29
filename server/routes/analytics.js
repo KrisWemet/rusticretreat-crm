@@ -198,7 +198,9 @@ router.get('/attention', authenticateToken, (req, res) => {
   // how the venue knows who to call.
   const followUps = require('../services/leadNurture').needsFollowUp().slice(0, 10);
 
-  res.json({ expiring_proposals: expiring, stalled_proposals: stalled, overdue_invoices: overdue, needs_follow_up: followUps });
+  // Couples who emailed the venue Gmail a day or more ago with no reply (services/gmail.js).
+  const emailsWaiting = require('../services/gmail').awaitingReply();
+  res.json({ expiring_proposals: expiring, stalled_proposals: stalled, overdue_invoices: overdue, needs_follow_up: followUps, emails_waiting: emailsWaiting });
 });
 
 module.exports = router;

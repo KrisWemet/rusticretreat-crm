@@ -569,6 +569,7 @@ export const pageGuides = [
       'Change your password (at least 10 characters).',
       'Admins: invite someone to sign up (they choose their own password), send a login a link to choose a new password, or remove a login.',
       'Email templates: write and edit the saved emails used on Messages, with placeholders such as {first_names}, {wedding_date} and {balance_owing}.',
+      'Venue Gmail (an admin connects it once): the CRM checks rusticretreatalberta@gmail.com every 5 minutes and saves emails to and from couples on their page (Emails tab). It only reads.',
       'Calendar sync (admins turn it on): a private address that shows weddings, holds, blocked dates and site tours in Google Calendar, Outlook or a phone.',
       'Final Details Form rates (admins change them): guests, tents and RVs included, the fee for each extra, the caps, GST on overages and how many days before check-in the form is due. They start as the rental agreement\'s Section 2.3 table.',
     ],
@@ -576,6 +577,15 @@ export const pageGuides = [
       {
         title: 'Give a new staff member access',
         recipe: 'staff-settings',
+      },
+      {
+        title: 'Connect the venue Gmail',
+        steps: [
+          'An admin opens Settings → Venue Gmail and clicks Connect Gmail.',
+          'Sign in to Google as rusticretreatalberta@gmail.com. Google says the app isn\'t verified (it is the venue\'s own): click Advanced, then Go to the CRM, and allow it to read email.',
+          'You come back to Settings showing Connected. The first check looks back 60 days, so recent conversations appear on couples\' Emails tab within a few minutes.',
+          'From then on: when you email a couple from Gmail, the CRM marks them contacted and ticks off their "Follow up on …" tasks. When a couple emails you and nobody replies within a day, they show on the dashboard under Needs Attention and in the morning email. Click No reply needed for one that needs no answer.',
+        ],
       },
       {
         title: 'See the venue calendar in Google Calendar',
@@ -586,7 +596,7 @@ export const pageGuides = [
         ],
       },
     ],
-    tips: ['Remove a login as soon as someone leaves — their past work stays in the history.', 'The calendar address is private but not secret-proof: anyone who has it sees couples\' names and dates. If it is shared by mistake, click Make a new address.'],
+    tips: ['Gmail is matched to couples by email address, so a couple who writes from an address not on their record will not show. Add it as Partner 2\'s email on Edit.', 'Remove a login as soon as someone leaves — their past work stays in the history.', 'The calendar address is private but not secret-proof: anyone who has it sees couples\' names and dates. If it is shared by mistake, click Make a new address.'],
     related: ['staff-settings', 'backups'],
   },
   {

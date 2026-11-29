@@ -243,6 +243,29 @@ API) and the **Final Details Form** (`/final-details/`, API
 `/api/final-details/public/`). Verified 2026-11-27 with the gate on, in a
 browser with no cookie.
 
+### The venue Gmail is read by the CRM (services/gmail.js)
+
+Owner, Nov 2026: track rusticretreatalberta@gmail.com so the CRM knows
+correspondence happened. An admin connects it from Settings → Venue Gmail
+(Google OAuth, scope `gmail.readonly`, refresh token in `gmail_account` on the
+volume DB). Needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in Railway and
+the redirect URI `${BASE_URL}/api/gmail/callback` registered in Google Cloud.
+The OAuth app must be **In production** (unverified is fine for the venue's
+own account): in Testing, Google expires the refresh token after 7 days and
+the checks start failing with invalid_grant.
+
+Every 5 minutes (`startPolling`, not in tests) it lists mail `after:` the last
+check less an hour (first check: 60 days), reads headers only, and fetches in
+full only mail to/from a couple's `email` or `partner2_email`. Saved to
+`couple_emails` (full text, owner chose that). The CRM's own notifications
+(from SMTP_FROM, Reply-To the couple) are skipped; forwards named
+"X via Rustic Retreat" count as the couple's. A venue email to a couple, sent
+after they became a couple in the CRM, sets `contacted_at` and completes open
+tasks titled `Follow up on%`. A couple's latest email unanswered for 24h shows
+in `awaitingReply` (dashboard Needs Attention, morning email) until a reply or
+"No reply needed" (`couples.email_handled_at`). `/api/gmail/callback` is in
+PUBLIC_PATHS (Google redirects with no token; the one-time state protects it).
+
 ### Spelling: "inquiry", never "enquiry" (Canadian English)
 
 Owner, Nov 2026. All visible text says inquiry/inquired. A few stored codes
