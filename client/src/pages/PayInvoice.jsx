@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { HomeIcon } from '@heroicons/react/24/outline'
 import axios from 'axios'
+import { useAuth } from '../contexts/AuthContext'
 
 // The page a couple opens from an invoice's private pay link. No login: the
 // link's token is the key. e-Transfer is shown first (free, preferred); card
@@ -13,9 +15,15 @@ const day = (d) => (d ? new Intl.DateTimeFormat('en-CA', { month: 'long', day: '
 export default function PayInvoice() {
   const { token } = useParams()
   const [params] = useSearchParams()
+  const { couple, loading } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Emailed links and Stripe returns can land on the signing address. Sessions
+  // are stored per origin, so use the main portal if there is no session here.
+  const portalHome = !loading && !couple && window.location.hostname === 'sign.rusticretreatalberta.ca'
+    ? 'https://crm.rusticretreatalberta.ca/portal/dashboard'
+    : '/portal/dashboard'
 
   useEffect(() => {
     axios.get(`/api/payments/public/${token}`).then(r => setData(r.data))
@@ -31,7 +39,13 @@ export default function PayInvoice() {
   const shell = (body) => (
     <div className="min-h-screen bg-stone-50 py-10 px-4">
       <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-stone-200 p-6 sm:p-8">
-        <p className="text-xs uppercase tracking-widest text-rose-600 font-semibold mb-1">Rustic Retreat</p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs uppercase tracking-widest text-rose-600 font-semibold">Rustic Retreat</p>
+          <Link to={portalHome} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-stone-200 px-3 text-sm font-semibold text-slate-700 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+            <HomeIcon className="h-4 w-4" aria-hidden="true" />
+            Portal home
+          </Link>
+        </div>
         {body}
       </div>
     </div>

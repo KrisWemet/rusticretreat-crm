@@ -76,9 +76,11 @@ test('couples see their own invoices with pay links, next steps and shared files
   const t = 'Bearer ' + (await call('POST', '/api/auth/couple-login', { email: 'ivy@x.test', password: 'our-wedding-2031' })).body.token;
   const invoices = (await call('GET', '/api/portal/invoices', null, t)).body;
   assert.equal(invoices.length, 1, 'only their own');
-  assert.match(invoices[0].pay_url, /\/pay\/[a-f0-9]{48}$/);
+  assert.match(invoices[0].pay_url, /^\/pay\/[a-f0-9]{48}$/);
   const steps = (await call('GET', '/api/portal/next-steps', null, t)).body;
-  assert.ok(steps.some(s => s.kind === 'payment' && /Booking Deposit \(25%\): \$1,706\.25/.test(s.title)), JSON.stringify(steps));
+  const deposit = steps.find(s => s.kind === 'payment' && /Booking Deposit \(25%\): \$1,706\.25/.test(s.title));
+  assert.ok(deposit, JSON.stringify(steps));
+  assert.equal(deposit.url, invoices[0].pay_url);
 
   const shared = fileId(true), hidden = fileId(false), theirs = fileId(true, other);
   const files = (await call('GET', '/api/portal/files', null, t)).body.map(f => f.id);
