@@ -207,12 +207,29 @@ test('withdrawing access signs the couple out at once', async () => {
   assert.equal((await call('POST', '/api/auth/couple-login', { email: 'ivy@x.test', password: 'our-wedding-2031' })).status, 401);
 });
 
-test('forgot password: same reply for any address; a couple with a login gets a fresh link', async () => {
+test('either partner can request a reset directly and an earlier link survives a failed email', async (t) => {
   // Give Ivy & Noah a login again.
   const tok = tokenFromUrl((await call('POST', `/api/portal/invite/${id}`, { send_email: false }, staff)).body.url);
   await call('POST', `/api/portal/setup/${tok}`, { password: 'our-wedding-2031' });
+  db.prepare('UPDATE couples SET partner2_email = ? WHERE id = ?').run(' Noah+test@x.test ', id);
+  const attempts = [];
+  t.mock.method(require('../services/email'), 'sendPortalInvite', async (message) => {
+    attempts.push(message);
+    return { delivered: attempts.length === 1 };
+  });
   const a = await call('POST', '/api/auth/couple-forgot-password', { email: 'nobody@x.test' });
-  const b = await call('POST', '/api/auth/couple-forgot-password', { email: 'Noah@x.test' });
+  const b = await call('POST', '/api/auth/couple-forgot-password', { email: 'Noah+Test@x.test' });
   assert.deepEqual(a.body, b.body);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM portal_invites WHERE couple_id = ? AND used_at IS NULL').get(id).n, 1);
+  assert.deepEqual(attempts.map(m => m.to), [['noah+test@x.test']]);
+  assert.equal(attempts[0].days, 1);
+  assert.equal(attempts[0].retryTransient, true);
+
+  await call('POST', '/api/auth/couple-forgot-password', { email: 'ivy@x.test' });
+  assert.deepEqual(attempts[1].to, ['ivy@x.test']);
+  const earlier = tokenFromUrl(attempts[0].url);
+  const later = tokenFromUrl(attempts[1].url);
+  assert.equal((await call('GET', `/api/portal/setup/${earlier}`)).status, 200);
+  assert.equal((await call('POST', `/api/portal/setup/${earlier}`, { password: 'new-wedding-password' })).status, 201);
+  assert.equal((await call('GET', `/api/portal/setup/${later}`)).status, 404);
+  assert.equal((await call('POST', '/api/auth/couple-login', { email: 'NOAH+TEST@x.test', password: 'new-wedding-password' })).status, 200);
 });

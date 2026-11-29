@@ -1,4 +1,6 @@
 const nodemailer = require('nodemailer');
+const { randomUUID } = require('node:crypto');
+const { setTimeout: wait } = require('node:timers/promises');
 
 const SMTP_HOST    = process.env.SMTP_HOST;
 const SMTP_PORT    = parseInt(process.env.SMTP_PORT || '587');
@@ -49,17 +51,26 @@ const transporter = smtpConfigured
     })
   : null;
 
-async function sendViaResend({ to, subject, html, text, replyTo, from, attachments }) {
-  const res = await fetch(RESEND_API_URL, {
+async function sendViaResend({ to, subject, html, text, replyTo, from, attachments, retryTransient }) {
+  const headers = {
+    Authorization: `Bearer ${RESEND_API_KEY}`,
+    'Content-Type': 'application/json',
+    ...(retryTransient ? { 'Idempotency-Key': randomUUID() } : {}),
+  };
+  const request = () => fetch(RESEND_API_URL, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
+    headers,
+    ...(retryTransient ? { signal: AbortSignal.timeout(5000) } : {}),
     body: JSON.stringify({ from: from || SMTP_FROM, to: Array.isArray(to) ? to : [to], subject, html, text,
       ...(replyTo ? { reply_to: replyTo } : {}),
       ...(attachments?.length ? { attachments } : {}) }),
   });
+  let res = retryTransient ? await request().catch(() => null) : await request();
+  if (retryTransient && (!res || res.status === 408 || res.status === 429 || res.status >= 500)) {
+    await res?.body?.cancel().catch(() => {});
+    await wait(1100);
+    res = await request();
+  }
   // Read the body exactly once. A response body is a single-use stream, so
   // parsing it as JSON and then falling back to text() on failure throws
   // "Body has already been read" and buries the real reason for the refusal.
@@ -84,7 +95,7 @@ async function sendViaResend({ to, subject, html, text, replyTo, from, attachmen
 // `to` may be one address or a list; replyTo, when given, is where a reply goes.
 // from and attachments are Resend-only; they are used to forward mail received
 // at the venue's own domain (routes/inboundEmail.js), which needs Resend anyway.
-async function send({ to, subject, html, text, replyTo, coupleId, kind, from, attachments }) {
+async function send({ to, subject, html, text, replyTo, coupleId, kind, from, attachments, retryTransient = false }) {
   if (Array.isArray(to)) to = to.filter(Boolean);
   let result;
   if (!to || to.length === 0) {
@@ -94,7 +105,7 @@ async function send({ to, subject, html, text, replyTo, coupleId, kind, from, at
     result = { delivered: false, error: 'Email is not configured on this server' };
   } else {
     try {
-      if (RESEND_API_KEY) await sendViaResend({ to, subject, html, text, replyTo, from, attachments });
+      if (RESEND_API_KEY) await sendViaResend({ to, subject, html, text, replyTo, from, attachments, retryTransient });
       else await transporter.sendMail({ from: SMTP_FROM, to, subject, html, text, ...(replyTo ? { replyTo } : {}) });
       result = { delivered: true };
     } catch (err) {
@@ -454,11 +465,12 @@ ${portalBlock.html}
 
 // The couple portal setup link, sent by staff (or to reset a forgotten
 // password). Choosing a password signs them straight in.
-async function sendPortalInvite({ to, coupleId, coupleNames, url, days, hasLogin = false }) {
+async function sendPortalInvite({ to, coupleId, coupleNames, url, days, hasLogin = false, retryTransient = false }) {
   return send({
     kind: hasLogin ? 'portal-password-link' : 'portal-invite',
     coupleId,
     to,
+    retryTransient,
     subject: hasLogin ? 'Choose a new password for your Rustic Retreat portal' : 'Your Rustic Retreat wedding portal',
     text: `Hi ${coupleNames},\n\n${hasLogin ? 'Here is a link to choose a new password for your wedding portal.' : 'Your Rustic Retreat wedding portal is ready: your payments, Final Details Form, documents, guest list and messages in one place.'}\n\nChoose your password here: ${url}\n\nThe link works once and expires in ${days} days. Afterwards, sign in at ${BASE_URL}/portal/login with either of your email addresses.\n\nWarm regards,\nRustic Retreat`,
     html: `<p>Hi <strong>${esc(coupleNames)}</strong>,</p>

@@ -73,7 +73,7 @@ router.post('/couple-login', coupleLoginLimiter, (req, res) => {
   }
   // One login per couple: either partner's email works, in any letter case.
   const clean = String(email).trim().toLowerCase();
-  const couple = db.prepare("SELECT * FROM couples WHERE (LOWER(email) = ? OR LOWER(partner2_email) = ?) AND archived_at IS NULL AND status != 'cancelled' ORDER BY id DESC").get(clean, clean);
+  const couple = db.prepare("SELECT * FROM couples WHERE (LOWER(TRIM(email)) = ? OR LOWER(TRIM(partner2_email)) = ?) AND archived_at IS NULL AND status != 'cancelled' ORDER BY id DESC").get(clean, clean);
 
   if (!couple) {
     return res.status(401).json({ error: 'Invalid credentials' });
@@ -120,13 +120,16 @@ const coupleForgotLimiter = rateLimit({ windowMs: 900000, max: 5, name: 'couple-
 router.post('/couple-forgot-password', coupleForgotLimiter, (req, res) => {
   const clean = String(req.body?.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return res.status(400).json({ error: 'Enter the email address you sign in with.' });
-  const reply = { ok: true, message: 'If that email has a portal login, we have sent it a link to choose a new password. Check your spam folder if it does not arrive in a few minutes.' };
+  const reply = { ok: true, message: 'If that email matches a portal login, look for a password reset link in that inbox. If it does not arrive in a few minutes, check spam or try the other email address on your booking.' };
   if (process.env.ENABLE_COUPLE_PORTAL !== '1') return res.json(reply);
-  const c = db.prepare("SELECT * FROM couples WHERE (LOWER(email) = ? OR LOWER(partner2_email) = ?) AND password_hash IS NOT NULL AND archived_at IS NULL ORDER BY id DESC").get(clean, clean);
+  const c = db.prepare("SELECT * FROM couples WHERE (LOWER(TRIM(email)) = ? OR LOWER(TRIM(partner2_email)) = ?) AND password_hash IS NOT NULL AND archived_at IS NULL AND status != 'cancelled' ORDER BY id DESC").get(clean, clean);
   if (c) {
     const access = require('../services/portalAccess');
-    const inv = access.createInvite(c.id, 'forgot password', 1);
-    Promise.resolve(email.sendPortalInvite({ to: [clean], coupleId: c.id, coupleNames: `${c.partner1_name} & ${c.partner2_name}`, url: inv.url, days: 1, hasLogin: true }))
+    const inv = access.createInvite(c.id, 'forgot password', 1, { replacePending: false });
+    email.sendPortalInvite({
+      to: [clean], coupleId: c.id, coupleNames: `${c.partner1_name} & ${c.partner2_name}`,
+      url: inv.url, days: inv.days, hasLogin: true, retryTransient: true,
+    })
       .catch(err => console.error('[auth] portal reset email failed:', err.message));
   }
   res.json(reply);

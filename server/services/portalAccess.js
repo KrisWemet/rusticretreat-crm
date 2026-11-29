@@ -16,11 +16,13 @@ const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const baseUrl = () => (process.env.BASE_URL || 'http://localhost:5173').replace(/\/+$/, '');
 const setupUrl = (token) => `${baseUrl()}/portal/setup/${token}`;
 
-// A new link replaces any unused one for the couple.
-function createInvite(coupleId, createdBy = null, days = INVITE_DAYS) {
+// Staff-issued links replace pending links. A self-service reset keeps earlier
+// links usable in case the new email is delayed or fails.
+function createInvite(coupleId, createdBy = null, days = INVITE_DAYS, { replacePending = true } = {}) {
   const token = crypto.randomBytes(24).toString('hex');
   db.transaction(() => {
-    db.prepare('DELETE FROM portal_invites WHERE couple_id = ? AND used_at IS NULL').run(coupleId);
+    db.prepare(`DELETE FROM portal_invites WHERE couple_id = ? AND used_at IS NULL
+      AND (? OR expires_at <= datetime('now'))`).run(coupleId, replacePending ? 1 : 0);
     db.prepare(`INSERT INTO portal_invites (couple_id, token_hash, created_by, expires_at) VALUES (?, ?, ?, datetime('now', ?))`)
       .run(coupleId, hash(token), createdBy, `+${days} days`);
   })();
@@ -34,16 +36,19 @@ function inviteFor(token) {
     WHERE pi.token_hash = ? AND pi.used_at IS NULL AND pi.expires_at > datetime('now')`).get(hash(token)) || null;
 }
 
-// Use the link once: set the couple's password.
-function completeInvite(token, password) {
+// Changing the password consumes this link and invalidates other pending links.
+const completeInviteTransaction = db.transaction((token, password) => {
   const inv = inviteFor(token);
   if (!inv) return { error: 'This link has expired or has already been used. Ask Rustic Retreat for a new one.', status: 404 };
   if (String(password || '').length < 10) return { error: 'Choose a password of at least 10 characters.', status: 400 };
-  db.transaction(() => {
-    db.prepare('UPDATE couples SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(password), 10), inv.couple_id);
-    db.prepare("UPDATE portal_invites SET used_at = datetime('now') WHERE id = ?").run(inv.id);
-  })();
+  db.prepare('UPDATE couples SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(password), 10), inv.couple_id);
+  db.prepare("UPDATE portal_invites SET used_at = datetime('now') WHERE id = ?").run(inv.id);
+  db.prepare('DELETE FROM portal_invites WHERE couple_id = ? AND used_at IS NULL').run(inv.couple_id);
   return { coupleId: inv.couple_id };
+});
+
+function completeInvite(token, password) {
+  return completeInviteTransaction.immediate(token, password);
 }
 
 function accessFor(coupleId) {
