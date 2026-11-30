@@ -152,14 +152,33 @@ async function accessToken() {
   return cachedToken.token;
 }
 
+// Gmail allows each mailbox 250 "quota units" a second; reading one message
+// costs 5. The first check on the live CRM read 60 days of mail flat out and
+// was refused ("Quota exceeded … Units per minute per user", Nov 2026). So
+// requests are spaced out, and a "slow down" answer (429, or 403 naming a
+// rate or quota limit) waits and tries again instead of failing the check.
+const MIN_GAP_MS = Number(process.env.GMAIL_MIN_GAP_MS ?? 60); // ≈ 16 requests/s, ≈ 80 units/s
+const RETRY_WAITS_MS = (process.env.GMAIL_RETRY_WAITS_MS || '5000,20000,60000').split(',').map(Number);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let nextAt = 0;
+const isRateLimit = (status, raw) => status === 429 || (status === 403 && /rateLimitExceeded|userRateLimitExceeded|Quota exceeded|quotaExceeded/i.test(raw));
+
 async function gmailGet(path) {
-  const res = await fetch(`${GMAIL}${path}`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
-  const raw = await res.text();
-  if (!res.ok) {
+  for (let attempt = 0; ; attempt++) {
+    const wait = nextAt - Date.now();
+    if (wait > 0) await sleep(wait);
+    nextAt = Date.now() + MIN_GAP_MS;
+    const res = await fetch(`${GMAIL}${path}`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+    const raw = await res.text();
+    if (res.ok) return JSON.parse(raw);
     if (res.status === 401) cachedToken = null;
+    if (isRateLimit(res.status, raw) && attempt < RETRY_WAITS_MS.length) {
+      console.warn(`[gmail] Google asked the CRM to slow down; waiting ${RETRY_WAITS_MS[attempt] / 1000}s`);
+      await sleep(RETRY_WAITS_MS[attempt]);
+      continue;
+    }
     throw new Error(`Gmail answered HTTP ${res.status}: ${raw.slice(0, 200)}`);
   }
-  return JSON.parse(raw);
 }
 
 async function disconnect() {
@@ -341,6 +360,8 @@ async function doSync({ now = Date.now() } = {}) {
     const through = result.looked_at >= MAX_PER_RUN ? (a.synced_through || since + OVERLAP_SEC) : startedAt;
     db.prepare("UPDATE gmail_account SET synced_through = ?, last_sync_at = datetime('now'), last_result = ?, last_error = NULL WHERE id = 1")
       .run(through, JSON.stringify(result));
+    // One line per check, so the server log shows the checks are working.
+    console.log(`[gmail] checked: looked at ${result.looked_at}, saved ${result.saved}, marked contacted ${result.contacted}, tasks done ${result.tasks_done}`);
     return { connected: true, ...result };
   } catch (err) {
     db.prepare("UPDATE gmail_account SET last_sync_at = datetime('now'), last_error = ? WHERE id = 1").run(err.message.slice(0, 500));

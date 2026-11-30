@@ -15,6 +15,9 @@ process.env.GOOGLE_CLIENT_ID = 'cid';
 process.env.GOOGLE_CLIENT_SECRET = 'csecret';
 process.env.BASE_URL = 'https://sign.test'; // the live CRM's BASE_URL is the signing address
 process.env.SMTP_FROM = 'Rustic Retreat <noreply@rusticretreatalberta.ca>';
+// No pacing and short waits, so the slow-down test runs quickly.
+process.env.GMAIL_MIN_GAP_MS = '0';
+process.env.GMAIL_RETRY_WAITS_MS = '10,10,10';
 
 const b64 = (s) => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
 const VENUE = 'rusticretreatalberta@gmail.com';
@@ -34,6 +37,8 @@ const msg = (id, { from, to = VENUE, replyTo, subject, text, html, sent = false,
   },
 });
 const seen = { token: [], revoke: 0, lists: [] };
+// Answer this many Gmail requests with Google's per-minute quota refusal.
+let throttle = 0;
 const stub = http.createServer((req, res) => {
   let body = '';
   req.on('data', c => (body += c));
@@ -44,6 +49,8 @@ const stub = http.createServer((req, res) => {
       return send(200, { access_token: 'at', expires_in: 3600, ...(f.grant_type === 'authorization_code' ? { refresh_token: 'rt' } : {}) }); }
     if (u.pathname === '/revoke') { seen.revoke++; return send(200, {}); }
     if (req.headers.authorization !== 'Bearer at') return send(401, { error: 'no' });
+    if (throttle > 0 && u.pathname.startsWith('/gmail/')) { throttle--;
+      return send(403, { error: { code: 403, message: "Quota exceeded for quota metric 'Total Query Cost' and limit 'Units per minute per user' of service 'gmail.googleapis.com'" } }); }
     if (u.pathname === '/gmail/v1/users/me/profile') return send(200, { emailAddress: VENUE });
     if (u.pathname === '/gmail/v1/users/me/messages') { seen.lists.push(u.searchParams.get('q')); return send(200, { messages: mailbox.map(m => ({ id: m.id })) }); }
     const m = /^\/gmail\/v1\/users\/me\/messages\/(.+)$/.exec(u.pathname);
@@ -172,6 +179,23 @@ test('only couples\' mail is kept; a venue reply marks contacted and ticks the f
   // The second check starts from the first one's time (less an hour), not 60 days back.
   const [first, second] = seen.lists.map(q => Number(/after:(\d+)/.exec(q)[1]));
   assert.ok(second > first + 50 * 86400);
+});
+
+test('when Google says slow down, the check waits and carries on', async () => {
+  const fern = couple('Fern', 'fern@test.invalid');
+  mailbox = [msg('q1', { from: 'fern@test.invalid', subject: 'Hello', text: 'hi' })];
+  db.prepare('UPDATE gmail_account SET synced_through = NULL').run();
+  throttle = 2;
+  const r = await call('POST', '/api/gmail/sync');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(throttle, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM couple_emails WHERE couple_id = ?').get(fern).n, 1);
+  // Past the retries it fails with Google's reason, and the next check retries.
+  throttle = 99;
+  const failed = await call('POST', '/api/gmail/sync');
+  assert.equal(failed.status, 502);
+  assert.match(failed.body.error, /Quota exceeded/);
+  throttle = 0;
 });
 
 test('mail from before the inquiry does not mark them contacted', async () => {
