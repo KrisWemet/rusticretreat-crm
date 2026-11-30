@@ -259,6 +259,10 @@ naming a rate/quota limit) waits 5 s, 20 s, 60 s and retries: the first live
 check read 60 days flat out and got "Quota exceeded … Units per minute per
 user". Every finished check logs `[gmail] checked: …`, so the Railway log
 shows whether checks are working.
+An email's `sent_at` is Gmail's internalDate but never later than when the CRM
+saved it: the owner's first test (sent 8:15 AM) came back stamped 9:15, most
+likely from a device still on Alberta's old daylight-saving rules (Alberta
+is UTC-6 all year from 2026). The boot step clamps old rows the same way.
 The OAuth app must be **In production** (unverified is fine for the venue's
 own account): in Testing, Google expires the refresh token after 7 days and
 the checks start failing with invalid_grant.

@@ -198,6 +198,18 @@ test('when Google says slow down, the check waits and carries on', async () => {
   throttle = 0;
 });
 
+test('an email stamped later than now is dated when the CRM saw it', async () => {
+  const ash = couple('Ash', 'ash@test.invalid');
+  // Sent at 8:15, but stamped an hour ahead by a device on the old clock rules.
+  mailbox = [msg('f1', { from: VENUE, to: 'ash@test.invalid', subject: 'Future', text: 'hi', sent: true, ageHours: -1 })];
+  db.prepare('UPDATE gmail_account SET synced_through = NULL').run();
+  const before = Date.now();
+  await call('POST', '/api/gmail/sync');
+  const row = db.prepare('SELECT sent_at FROM couple_emails WHERE couple_id = ?').get(ash);
+  const t = Date.parse(row.sent_at.replace(' ', 'T') + 'Z');
+  assert.ok(t <= Date.now() && t >= before - 1000, row.sent_at);
+});
+
 test('mail from before the inquiry does not mark them contacted', async () => {
   const late = db.prepare(`INSERT INTO couples (partner1_name, partner2_name, email, status, created_at)
     VALUES ('Late', 'P', 'late@test.invalid', 'inquiry', datetime('now'))`).run().lastInsertRowid;
@@ -215,6 +227,12 @@ test('disconnecting withdraws access and keeps the mail already saved', async ()
   assert.equal((await call('GET', '/api/gmail/status')).body.connected, false);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM couple_emails').get().n, before);
   assert.deepEqual((await call('POST', '/api/gmail/sync')).body, { connected: false });
+});
+
+test("Gmail's escaped preview text reads normally", () => {
+  assert.equal(gmail.decodeEntities('Weddings &amp; Events &lt;3 &#39;hi&#39; &#x2014; &quot;ok&quot;'), 'Weddings & Events <3 \'hi\' \u2014 "ok"');
+  assert.equal(gmail.decodeEntities('&amp;lt;'), '&lt;', 'decoded once, not twice');
+  assert.equal(gmail.bodyText({ mimeType: 'text/html', body: { data: Buffer.from('<p>Tom &amp; Jerry</p>').toString('base64') } }), 'Tom & Jerry');
 });
 
 test('addresses are read from the usual header shapes', () => {
