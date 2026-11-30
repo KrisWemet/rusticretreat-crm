@@ -69,6 +69,12 @@ db.exec(`
 `);
 try { db.exec('ALTER TABLE couples ADD COLUMN email_handled_at DATETIME'); } catch (e) { /* already there */ }
 try { db.exec('ALTER TABLE gmail_oauth_state ADD COLUMN base TEXT'); } catch (e) { /* already there */ }
+// An email cannot have been sent after the CRM first saw it. The owner's first
+// test (sent 8:15 AM Alberta, saved 8:16) came back from Gmail stamped 9:15:
+// Alberta stopped changing its clocks in 2026, and a device or app still on
+// the old rules stamps mail an hour out. Clamp any such time to when it was
+// saved (this also corrects rows saved before the clamp existed).
+db.prepare('UPDATE couple_emails SET sent_at = created_at WHERE sent_at > created_at').run();
 
 const configured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 // Google sends the browser back to the CRM address staff clicked Connect on
@@ -346,7 +352,8 @@ async function doSync({ now = Date.now() } = {}) {
         const c = classify(meta, book, venue);
         if (!c) continue;
         const msg = await gmailGet(`/messages/${id}?format=full`);
-        const sentAt = sqlTime(Number(msg.internalDate) || now);
+        // Never later than now: see the clamp next to the table definitions.
+        const sentAt = sqlTime(Math.min(Number(msg.internalDate) || now, Date.now()));
         const subject = header(msg, 'Subject').slice(0, 500);
         const body = bodyText(msg.payload).slice(0, BODY_MAX);
         for (const coupleId of c.coupleIds) {
