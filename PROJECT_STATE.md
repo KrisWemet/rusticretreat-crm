@@ -254,6 +254,11 @@ registered in Google Cloud. The return address is built from the address staff
 clicked Connect on, **not BASE_URL**, which is the signing address (`sign.`):
 using BASE_URL gave Google's redirect_uri_mismatch on the first live try.
 `GMAIL_REDIRECT_BASE` overrides it.
+Requests are spaced ~60 ms apart and a Google "slow down" (429, or 403
+naming a rate/quota limit) waits 5 s, 20 s, 60 s and retries: the first live
+check read 60 days flat out and got "Quota exceeded … Units per minute per
+user". Every finished check logs `[gmail] checked: …`, so the Railway log
+shows whether checks are working.
 The OAuth app must be **In production** (unverified is fine for the venue's
 own account): in Testing, Google expires the refresh token after 7 days and
 the checks start failing with invalid_grant.
