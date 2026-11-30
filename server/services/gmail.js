@@ -218,13 +218,21 @@ function parseAddresses(v) {
 const header = (msg, name) => (msg.payload?.headers || []).find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 const b64 = (s) => Buffer.from(String(s || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 
+// Gmail's preview line (snippet) comes HTML-escaped: "Weddings &amp; Events".
+function decodeEntities(s) {
+  return String(s || '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
 function htmlToText(html) {
-  return String(html)
+  return decodeEntities(String(html)
     .replace(/<(style|script)[\s\S]*?<\/\1>/gi, '')
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/\n{3,}/g, '\n\n').trim();
+    .replace(/\n{3,}/g, '\n\n').trim());
 }
 
 // The readable text of a message: its plain-text part, else its HTML as text.
@@ -344,7 +352,7 @@ async function doSync({ now = Date.now() } = {}) {
         for (const coupleId of c.coupleIds) {
           const added = db.transaction(() => {
             const r = insert.run(id, msg.threadId || null, coupleId, c.direction, c.from.address, c.from.name || null,
-              c.to.map(t => t.address).join(', '), subject, (msg.snippet || '').slice(0, 300), body, sentAt);
+              c.to.map(t => t.address).join(', '), subject, decodeEntities(msg.snippet).slice(0, 300), body, sentAt);
             if (!r.changes) return null;
             return c.direction === 'out' ? applyOutgoing(coupleId, sentAt, subject) : { contacted: false, tasks: 0 };
           })();
@@ -371,8 +379,10 @@ async function doSync({ now = Date.now() } = {}) {
 
 // ── What the screens show ───────────────────────────────────────────────────
 function emailsFor(coupleId) {
+  // decodeEntities also cleans previews saved before it existed.
   return db.prepare(`SELECT id, thread_id, direction, from_addr, from_name, to_addrs, subject, snippet, body, sent_at
-                     FROM couple_emails WHERE couple_id = ? ORDER BY sent_at DESC, id DESC`).all(coupleId);
+                     FROM couple_emails WHERE couple_id = ? ORDER BY sent_at DESC, id DESC`).all(coupleId)
+    .map(e => ({ ...e, snippet: decodeEntities(e.snippet) }));
 }
 
 // Couples whose latest email to the venue has had no reply for a day, newest
@@ -414,5 +424,5 @@ function startPolling(everyMs = 5 * 60000) {
 module.exports = {
   configured, status, authUrl, finishConnect, disconnect, sync, emailsFor, awaitingReply, markHandled, startPolling,
   // for tests
-  parseAddresses, classify, bodyText, redirectUri, REPLY_WITHIN_HOURS,
+  parseAddresses, classify, bodyText, decodeEntities, redirectUri, REPLY_WITHIN_HOURS,
 };

@@ -217,6 +217,12 @@ test('disconnecting withdraws access and keeps the mail already saved', async ()
   assert.deepEqual((await call('POST', '/api/gmail/sync')).body, { connected: false });
 });
 
+test("Gmail's escaped preview text reads normally", () => {
+  assert.equal(gmail.decodeEntities('Weddings &amp; Events &lt;3 &#39;hi&#39; &#x2014; &quot;ok&quot;'), 'Weddings & Events <3 \'hi\' \u2014 "ok"');
+  assert.equal(gmail.decodeEntities('&amp;lt;'), '&lt;', 'decoded once, not twice');
+  assert.equal(gmail.bodyText({ mimeType: 'text/html', body: { data: Buffer.from('<p>Tom &amp; Jerry</p>').toString('base64') } }), 'Tom & Jerry');
+});
+
 test('addresses are read from the usual header shapes', () => {
   assert.deepEqual(gmail.parseAddresses('"Moss, Ivy" <Ivy@Test.invalid>, bob@x.invalid'),
     [{ name: 'Moss, Ivy', address: 'ivy@test.invalid' }, { name: '', address: 'bob@x.invalid' }]);
